@@ -1,0 +1,1 @@
+{"before":"sku,price\n001,4\n002,8","after":"sku,price\n001,5\n003,3","key":"sku"}

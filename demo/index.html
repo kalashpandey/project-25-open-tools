@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-qZDBMF5j6IWw3dEJYuL8Lfv9ypPSttuLTo6d3qnSnQk='; style-src 'sha256-IcU4HCvVLdbzBS9jJ1TpJz6Ct3S93GjJ7I1xsshBznE='; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<title>CSV Compare · Local demo</title>
+<style>*{box-sizing:border-box}
+:root{--ink:#162d2a;--green:#006954;--line:#d5dfd9;--muted:#506662;--mono:ui-monospace,Consolas,monospace}
+body{margin:0;color:var(--ink);background:#f7f9f6;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+.wrap{width:min(100% - 64px,980px);margin:auto}
+header{background:#fff;border-bottom:1px solid var(--line)}
+.bar,.brand,.lock,.intro,.actions,.toolbar,.report{display:flex;align-items:center;gap:10px}
+.bar,.intro,.toolbar,.report{justify-content:space-between}
+.bar{height:68px}
+.brand{font-size:19px;font-weight:750;letter-spacing:-.7px}
+.lock{font-size:14px;color:var(--green);gap:6px;font-weight:600}
+.intro{margin:32px 0 18px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(32px,4.4vw,46px);line-height:1.13;letter-spacing:-.05em}
+h2{font-size:24px;letter-spacing:-.04em}
+.intro p{color:var(--muted);margin-top:9px}
+.art{flex-shrink:0}
+button,input,textarea{color:inherit;font:inherit}
+button{cursor:pointer;background:none;border:none;font-weight:600;padding:6px 12px;font-size:14px;border-radius:7px}
+button:hover{background:#e5eeea}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,summary:focus-visible,input:focus,textarea:focus{outline:3px solid #147761;outline-offset:2px}
+.toolbar{font-size:14px;color:var(--muted);margin-bottom:8px}
+#example{color:var(--green)}
+.editors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.editors label,.table{background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 2px 3px #24483505}
+.editors span{display:block;padding:10px 16px;border-bottom:1px solid #e3ebe6;font-size:14px;font-weight:650}
+textarea{display:block;width:100%;resize:vertical;height:162px;border:0;border-radius:0 0 12px 12px;padding:12px 16px;font:14px/1.6 var(--mono)}
+.actions{margin:18px 0 10px}
+.actions label{font-size:14px;font-weight:600}
+input{width:160px;min-width:0;padding:0 12px;font:15px var(--mono);height:44px;background:white;border:1px solid #b6c8c2;border-radius:8px}
+#go{display:flex;align-items:center;justify-content:center;gap:18px;background:var(--green);color:white;height:44px;padding:0 21px;font-size:15px;margin-left:auto}
+#go:hover{background:#004b3c}
+#go span{font-size:21px}
+details,#note,#limit,#totals{font-size:14px;color:var(--muted)}
+summary{cursor:pointer;width:fit-content;padding:5px 0}
+details p{max-width:82ch;margin-top:8px}
+#error:not(:empty),#limit{margin:10px 0;padding:10px 14px;background:#fff0de;color:#8c3914;border-radius:8px}
+#results{margin:25px 0 45px;border-top:1px solid var(--line);padding-top:22px;outline:none}
+#stats{display:flex;flex-wrap:wrap;gap:6px;margin:15px 0 12px}
+#stats button{background:white;border:1px solid var(--line);color:var(--muted);padding:6px 11px;border-radius:20px}
+#stats button:hover{border-color:#317963}
+#stats button[aria-pressed=true]{background:#183c34;color:white;border-color:#183c34}
+#note{margin-bottom:12px}
+.table{overflow:hidden}
+table{width:100%;border-collapse:collapse;text-align:left;font-size:14px;table-layout:fixed}
+th,td{padding:12px 16px;overflow-wrap:anywhere}
+th{color:var(--muted);background:#eef3ef;font-size:13px}
+th:first-child{width:22%}
+th:nth-child(2),th:nth-child(3){width:16%}
+td{border-top:1px solid #e6ece8}
+td:nth-child(2),td:nth-child(3){font:14px var(--mono)}
+td:first-child{color:#895118;font-weight:650}
+td.added{color:#007552}
+td.removed{color:#aa3b2b}
+td.changed{color:#264f9e}
+#empty{padding:22px;text-align:center;color:var(--muted)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(max-width:700px){
+.wrap{width:calc(100% - 32px)}
+.bar{height:58px}
+.art{display:none}
+.intro{margin:26px 0 17px}
+.intro p{font-size:15px}
+.editors{grid-template-columns:minmax(0,1fr);gap:12px}
+.editors span{padding:7px 12px}
+textarea{height:154px;padding:8px 12px}
+.toolbar,.lock,.toolbar button{font-size:13px}
+.toolbar button{padding:7px}
+.toolbar>div{white-space:nowrap}
+.actions{display:grid;grid-template-columns:auto minmax(0,1fr)}
+input,#go{width:100%}
+#go{grid-column:1/-1}
+.report{flex-wrap:wrap;gap:4px}
+#stats button{padding:7px 9px;font-size:13px}
+th,td{padding:10px 6px;font-size:13px}
+th:first-child{width:29%}
+th:nth-child(2),th:nth-child(3){width:19%}
+}
+</style>
+</head>
+<body>
+<header><div class="wrap bar">
+  <div class="brand">
+    <svg aria-hidden="true" viewBox="0 0 36 36" width="32" height="32"><rect width="36" height="36" rx="9" fill="#006954"/><path d="M8 10h10v4H8zm0 7h20v3H8zm10 6h10v4H18z" fill="white"/><path d="M21 10h7v4h-7zM8 23h7v4H8z" fill="#affe9f"/></svg>
+    CSV Compare
+  </div>
+  <span class="lock"><svg aria-hidden="true" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 20 20"><path d="M6 8V6a4 4 0 0 1 8 0v2"/><rect x="3" y="8" width="14" height="10" rx="2"/><path d="M10 11v4"/></svg> Runs offline</span>
+</div></header>
+<main class="wrap">
+<section class="intro">
+  <div><h1>What changed in your CSV?</h1>
+  <p>Match two exports by a shared column. Find edits, additions and missing rows.</p></div>
+  <svg class="art" viewBox="0 0 164 88" width="164" height="88" aria-hidden="true">
+    <g stroke="#086455" stroke-width="1.7" stroke-linejoin="round">
+      <g transform="translate(16 12) rotate(-9 30 32)"><rect width="61" height="65" rx="5" fill="#fff"/><path d="M1 14h59M1 27h59M1 40h59M1 53h59M18 14v50M42 14v50" stroke="#93bcaf" stroke-width="1"/><path d="M1 28h59v11H1z" fill="#ffddc1" stroke="none"/><path d="M8 7h19"/></g>
+      <g transform="translate(84 9) rotate(8 30 32)"><rect width="61" height="65" rx="5" fill="#fff"/><path d="M1 14h59M1 27h59M1 40h59M1 53h59M18 14v50M42 14v50" stroke="#93bcaf" stroke-width="1"/><path d="M1 41h59v11H1z" fill="#b2f0b5" stroke="none"/><path d="M8 7h19"/></g>
+      <circle cx="80" cy="43" r="16" fill="#006954"/><path d="M71 40h17l-4-4m4 10H71l4 4" fill="none" stroke="white"/>
+    </g>
+  </svg>
+</section>
+<div class="toolbar">
+  <span id="sample">Fictional inventory</span>
+  <div><button id="example" type="button">Load example</button><button id="clear" type="button">Clear</button></div>
+</div>
+<div class="editors">
+  <label for="before"><span>Before</span><textarea translate="no" autocomplete="off" spellcheck="false" id="before" placeholder="Paste the earlier CSV here" wrap="off"></textarea></label>
+  <label for="after"><span>After</span><textarea translate="no" autocomplete="off" spellcheck="false" id="after" placeholder="Paste the newer CSV here" wrap="off"></textarea></label>
+</div>
+<div class="actions">
+  <label for="key">Key column</label>
+  <input id="key" placeholder="e.g. sku" autocomplete="off" spellcheck="false">
+  <button id="go" type="button">Compare rows <span aria-hidden="true">→</span></button>
+</div>
+<p id="error" role="alert"></p>
+<details><summary>Formatting and privacy</summary>
+  <p>Paste comma-separated text with the same unique column names in either order. Choose one key such as sku. Headers and keys ignore outer spaces and respect case. Other fields compare as text, so 03 and 3 differ.</p>
+  <p>Each export supports up to 512 KiB, 20,000 records, 128 columns, 128 characters per header and 16,384 per field. Empty lines count toward record positions but are skipped. A quoted field can span several lines.</p>
+  <p>This page processes everything locally. The report shows header names and row numbers only. Clear the inputs before sharing your screen.</p>
+</details>
+<section id="results" hidden tabindex="-1" aria-labelledby="title">
+  <div class="report"><h2 id="title">Comparison</h2><span id="totals"></span></div>
+  <div id="stats" aria-label="Filter report"></div>
+  <p id="note"></p>
+  <p id="limit" hidden>Showing the first part of a large report. Counts cover all rows. Filters apply to the visible set only.</p>
+  <div class="table"><table><thead><tr><th>Finding</th><th>Before</th><th>After</th><th>Details</th></tr></thead><tbody id="findings"></tbody></table>
+    <p id="empty" hidden></p>
+  </div>
+</section>
+<p id="status" role="status" class="sr"></p>
+</main>
+<script type="module">// Local supplier export comparison. Header names are untrusted output.
+// Counts are complete even if the bounded list of exceptions is truncated.
+const bytes = s => new TextEncoder().encode(s).length
+const invalid = /[\0\uFFFD\uD800-\uDFFF]/u
+const badName = name => !name || name.length > 128 || /[\x00-\x1F\x7F]/.test(name) || invalid.test(name)
+
+function* records(raw, side) {
+  if (typeof raw !== 'string' || raw.length > 524288 || bytes(raw) > 524288 || invalid.test(raw))
+    throw Error(side + ' must contain valid UTF-8 CSV up to 512 KiB.')
+  const text = raw.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n')
+  let row = 1, cols = [], value = '', quoted = false, closed = false
+  const fail = message => { throw Error(side + ' record ' + row + ' — ' + message) }
+  for (let i = 0; i <= text.length; i++) {
+    const c = text[i] ?? '\n'
+    if (quoted) {
+      if (c !== '"') value += c
+      else if (text[i+1] === '"') { value += '"'; i++ }
+      else { quoted = false; closed = true }
+    } else if (c === ',' || c === '\n') {
+      // Ignore completely empty lines, but preserve their positions.
+      if (c === '\n' && !closed && !cols.length && !value) { row++; continue }
+      if (cols.length === 128) fail('More than 128 columns.')
+      cols.push(value)
+      value = ''
+      closed = false
+      if (c === '\n') {
+        yield { row, cols }
+        row++
+        cols = []
+      }
+    } else if (closed) fail('Unexpected character after quoted field.')
+    else if (c === '"') {
+      if (value) fail('Unexpected quote.')
+      quoted = true
+    } else value += c
+    if (value.length > 16384) fail('Field exceeds 16,384 characters.')
+  }
+  if (quoted) fail('Unclosed quoted field.')
+}
+
+function snapshot(raw, key, side) {
+  const rows = records(raw, side)
+  const names = rows.next().value?.cols.map(s => s.trim())
+  if (!names || names.some(badName) || new Set(names).size !== names.length)
+    throw Error(side + ' needs unique, nonblank headers of up to 128 characters.')
+  const index = names.indexOf(key)
+  if (index < 0) throw Error(side + ' is missing the key column.')
+  const items = [], groups = new Map()
+  for (const {row, cols} of rows) {
+    if (items.length >= 20000) throw Error(side + ' exceeds 20,000 data records.')
+    if (cols.length !== names.length) throw Error(side + ' record ' + row + ' has a different width from the header.')
+    const id = cols[index].trim()
+    items.push({row, cols, id})
+    if (id) groups.set(id, (groups.get(id) || 0) + 1)
+  }
+  return {names, items, groups}
+}
+
+/**
+ * Match trimmed case-sensitive keys. Preserve leading zeros. Compare other
+ * cells as text after normalizing line endings. No inference of types.
+ * One-based logical record numbers include the header and skipped blank lines.
+ * A duplicate counts every row in a repeated group on its own side.
+ * A single row opposite a repeated group is ambiguous. Neither is paired.
+ */
+export function compare(input) {
+  if (typeof input?.key !== 'string' || input.key.length > 128 || badName(input.key.trim()))
+    throw Error('Choose one nonblank key column of up to 128 characters.')
+  const key = input.key.trim()
+  const a = snapshot(input.before, key, 'Before')
+  const b = snapshot(input.after, key, 'After')
+  const mapping = a.names.map(name => b.names.indexOf(name))
+  if (a.names.length !== b.names.length || mapping.includes(-1))
+    throw Error('Use the same column names in both files. Order can differ.')
+
+  const counts = {before:a.items.length, after:b.items.length, added:0, removed:0,
+    changed:0, unchanged:0, duplicate:0, blank:0, ambiguous:0}
+  const events = []
+  let truncated = false, remaining = 63 * 1024
+  function emit(kind, details) {
+    counts[kind]++
+    if (truncated) return
+    const event = {kind, ...details}
+    remaining -= bytes(JSON.stringify(event)) + 1
+    if (events.length >= 200 || remaining < 0) truncated = true
+    else events.push(event)
+  }
+  function unmatched(item, own, other, side) {
+    const id = item.id
+    const kind = !id ? 'blank' : own.groups.get(id) > 1 ? 'duplicate'
+      : other.groups.get(id) > 1 ? 'ambiguous' : null
+    if (!kind) return false
+    emit(kind, {[side]:item.row})
+    return true
+  }
+  const paired = new Map()
+  for (const item of a.items) {
+    if (unmatched(item, a, b, 'beforeRow')) continue
+    if (!b.groups.has(item.id)) emit('removed', {beforeRow:item.row})
+    else paired.set(item.id, item)
+  }
+  for (const item of b.items) {
+    if (unmatched(item, b, a, 'afterRow')) continue
+    const old = paired.get(item.id)
+    if (!old) emit('added', {afterRow:item.row})
+    else {
+      const columns = a.names.filter((name,i) => name !== key && old.cols[i] !== item.cols[mapping[i]])
+      if (columns.length) emit('changed', {beforeRow:old.row, afterRow:item.row, columns})
+      else counts.unchanged++
+    }
+  }
+  return {counts, events, truncated}
+}
+
+const $ = id => document.getElementById(id)
+const sample = {
+  before:'sku,item,price,stock\nA10,Clay cup,12,30\nA11,Small bowl,16,20\nA12,Tea tray,24,8\nA13,Stone jug,28,4\nA14,Soap dish,8,12',
+  after:'sku,item,price,stock\nA11,Small bowl,16,20\nA10,Clay cup,14,22\nA13,Stone jug,28,4\nA14,Soap dish,8,10\nA15,Oval plate,18,6',
+  key:'sku'
+}
+const fields = Object.keys(sample)
+const readValues = () => Object.fromEntries(fields.map(k=>[k,$(k).value]))
+const names = {changed:'Changed', added:'Added', removed:'Removed', duplicate:'Duplicate', blank:'Blank key', ambiguous:'Ambiguous'}
+const reasons = {added:'New key',removed:'Key missing',duplicate:'Repeated key',blank:'Missing key',ambiguous:'Multiple matches'}
+function element(tag, text) {
+  const e = document.createElement(tag)
+  e.textContent = text
+  return e
+}
+function reset(){
+  $('results').hidden = true
+  $('findings').replaceChildren()
+  $('stats').replaceChildren()
+  $('status').textContent = $('error').textContent = ''
+  const example = fields.every(k=>$(k).value === sample[k])
+  $('sample').textContent = example ? 'Fictional inventory' : 'CSV text'
+  $('example').disabled = example
+}
+function show({counts:c,events,truncated}){
+  $('totals').textContent = c.before+' before · '+c.after+' after · '+c.unchanged+' unchanged'
+  $('limit').hidden = !truncated
+  const review = c.duplicate + c.blank + c.ambiguous
+  $('note').textContent = 'Row numbers count the header as a record.' + (review ? ' Duplicate and blank keys and their ambiguous matches were excluded from change counts.' : '')
+  const filters = {All:['all',c.changed+c.added+c.removed+review],Changed:['changed',c.changed],Added:['added',c.added],Removed:['removed',c.removed],'Needs review':['review',review]}
+  function filter(type){
+    for(const button of $('stats').children) button.setAttribute('aria-pressed', String(button.value === type))
+    const rows = events.filter(e => type === 'all' || type === e.kind || (type === 'review' && ['duplicate','blank','ambiguous'].includes(e.kind)))
+    $('findings').replaceChildren()
+    for(const e of rows){
+      const row = document.createElement('tr')
+      const kind = element('td',names[e.kind])
+      kind.className = e.kind
+      const details = document.createElement('td')
+      if(e.columns) {
+        for(const name of e.columns){
+          if(details.childNodes.length) details.append(', ')
+          details.append(element('bdi',name))
+        }
+      } else details.textContent = reasons[e.kind]
+      row.append(kind,element('td',e.beforeRow ?? '—'),element('td',e.afterRow ?? '—'),details)
+      $('findings').append(row)
+    }
+    $('empty').hidden = rows.length !== 0
+    $('empty').textContent = type === 'all' ? 'No differences or key issues found.' : 'No findings in this view.'
+    $('status').textContent = 'Findings shown: '+rows.length
+  }
+  for(const [label,[kind,n]] of Object.entries(filters)){
+    const button = element('button',label+' '+n)
+    button.value = kind
+    button.onclick = ()=>filter(kind)
+    $('stats').append(button)
+  }
+  filter('all')
+  $('results').hidden = false
+}
+function run(scroll=true){
+  reset()
+  try{
+    show(compare(readValues()))
+    if(scroll){
+      $('results').focus({preventScroll:true})
+      $('results').scrollIntoView({block:'start'})
+    }
+  } catch(e) {
+    $('error').textContent = e.message
+  }
+}
+function setInputs(values){
+  for(const k of fields) $(k).value = values[k] ?? ''
+  reset()
+}
+for(const k of fields) $(k).oninput = reset
+$('clear').onclick = ()=>{setInputs({});$('before').focus()}
+$('example').onclick = ()=>{
+  if(($('before').value || $('after').value) && !confirm('Replace the current CSVs with the fictional example?')) return
+  setInputs(sample)
+  run(false)
+}
+$('go').onclick = ()=>run()
+$('key').onkeydown = e=>{if(e.key==='Enter')run()}
+setInputs(sample)
+run(false)
+</script>
+</body>
+</html>

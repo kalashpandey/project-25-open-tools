@@ -1,0 +1,74 @@
+# Local CLI and MCP reference
+
+Use Node.js 20 or later. No package install, credentials, account, API call or database is required. Start from the repository root. Run `node test.mjs` to test the CLI and server together with synthetic data.
+
+## Quick start
+
+The CLI reads one UTF-8 JSON object on standard input and writes one JSON object on standard output. In a POSIX shell, try these examples with fictional data.
+
+```sh
+node cli.mjs plandiff <<'JSON'
+{"billing":"customer_id,status\nx1,canceled\nx2,active","access":"customer_id,access_status\nx1,paid\nx2,paid"}
+JSON
+
+node cli.mjs csvdiff <<'JSON'
+{"before":"sku,price\n001,4\n002,8","after":"sku,price\n001,5\n003,3","key":"sku"}
+JSON
+```
+
+Expect one conflict and one match from the first command. The second returns one each of changed, removed and added. A successful comparison exits 0 even when discrepancies need attention. Invalid tool input exits 1 with an error object on stderr. Bad CLI usage exits 2.
+
+For a locally exported SignOffLink file named review.json, wrap the file contents as a JSON string without pasting them into a shell command.
+
+```sh
+node -e "process.stdout.write(JSON.stringify({snapshot:require('node:fs').readFileSync(0,'utf8')}))" < review.json | node cli.mjs signofflink
+```
+
+## Inputs and results
+
+All arguments must be nonempty strings. Send only the named fields. Maximum size is 512 KiB per field and 2 MiB per serialized CLI input or MCP request line, including JSON escaping. CSV inputs are comma-separated, with a header. Quote fields containing commas or line breaks and double embedded quotes.
+
+| Tool | Required fields | Result |
+|---|---|---|
+| `plandiff` | `billing`, `access` | Unique customer total, counts of match, review and conflict, and reason counts |
+| `csvdiff` | `before`, `after`, `key` | Complete counts, up to 50 event references and a truncation flag |
+| `signofflink` | `snapshot` | Latest review state, version number, stage count and number of replies on this version |
+
+**PlanDiff.** Use an opaque customer_id, billing status and access_status. Export one row per customer when possible. Duplicates and missing records require review. Both CSVs need at least one data row. Each accepts up to 25,000 rows, 256 columns and 65,536 characters per field. A canceled subscription with paid access counts as a conflict. Check service periods and exceptions before acting. The tool cannot verify payment settlement or modify access.
+
+**CSV comparison.** Supply the same set of unique, trimmed, case-sensitive headers in any order. Maximum 128 columns, 128 characters per header or key name, 20,000 records and 16,384 characters per field. Keys are trimmed and case-sensitive. Non-key values are compared as text after line-ending normalization. Duplicate counts include every repeated row on its own side. A single row opposite duplicates is ambiguous. Blank keys are separate. None of these are paired. Event references use one-based logical record numbers including the header and ignored empty lines. A quoted multiline field stays in one record. If truncated is true, some event details have been omitted. Counts remain complete.
+
+**SignOffLink.** Pass the complete saved JSON as a string. A successful result reports waiting, changes or approved for the latest version. Up to three stages and 30 versions are supported. Internal hashes can detect inconsistent revisions and replies. Anyone able to rewrite the file could recompute them. Results cannot establish identity, prevent deletion or serve as legal proof of consent.
+
+## Stdio MCP
+
+Configure the client to start the server using an absolute path. For clients using an mcpServers object, adapt this example.
+
+```json
+{
+  "mcpServers": {
+    "project25": {
+      "command": "node",
+      "args": ["/absolute/path/to/server.mjs"]
+    }
+  }
+}
+```
+
+For Codex TOML configuration, use the equivalent entry.
+
+```toml
+[mcp_servers.project25]
+command = "node"
+args = ["/absolute/path/to/server.mjs"]
+```
+
+The client sends newline-delimited JSON-RPC 2.0 over stdio. Initialize, send notifications/initialized, then use tools/list and tools/call. The server supports ping and a read-only tool subset for 2025-11-25, 2025-06-18, 2025-03-26 and 2024-11-05. Send one message per line. Tool names and arguments match the CLI. Results use text content with serialized JSON and include structuredContent for 2025-06-18 and later. Check isError before consuming a result. Example request after initialization follows.
+
+```json
+{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"csvdiff","arguments":{"before":"sku,price\n001,4","after":"sku,price\n001,5","key":"sku"}}}
+```
+
+## Data handling
+
+The three tools process supplied text in memory. They provide no user-controlled file access, shell execution, network service, account modifications or telemetry. Tool results omit CSV values, header names, copy, comments and participant names. A client or remote model may still log or transmit the inputs and results. Prefer a local shell and redirected stdin for private data. Use synthetic examples for agent testing, minimize real inputs and keep credentials out of all files.
