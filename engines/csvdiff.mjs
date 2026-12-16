@@ -38,18 +38,20 @@ function* records(raw, side) {
   if (quoted) fail('Unclosed quoted field.')
 }
 
-function snapshot(raw, key, side) {
+function snapshot(raw, keys, side) {
   const rows = records(raw, side)
   const names = rows.next().value?.cols.map(s => s.trim())
   if (!names || names.some(badName) || new Set(names).size !== names.length)
     throw Error(side + ' needs unique, nonblank headers of up to 128 characters.')
-  const index = names.indexOf(key)
-  if (index < 0) throw Error(side + ' is missing the key column.')
+  const indices = keys.map(name => names.indexOf(name))
+  if (indices.includes(-1)) throw Error(side + ' is missing a selected key column.')
   const items = [], groups = new Map()
   for (const {row, cols} of rows) {
     if (items.length >= 20000) throw Error(side + ' exceeds 20,000 data records.')
     if (cols.length !== names.length) throw Error(side + ' record ' + row + ' has a different width from the header.')
-    const id = cols[index].trim()
+    const parts = indices.map(i => cols[i].trim())
+    // JSON encodes component boundaries even if a cell contains literal delimiters.
+    const id = parts.includes('') ? '' : JSON.stringify(parts)
     items.push({row, cols, id})
     if (id) groups.set(id, (groups.get(id) || 0) + 1)
   }
@@ -64,11 +66,16 @@ function snapshot(raw, key, side) {
  * A single row opposite a repeated group is ambiguous. Neither is paired.
  */
 export function compare(input) {
-  if (typeof input?.key !== 'string' || input.key.length > 128 || badName(input.key.trim()))
-    throw Error('Choose one nonblank key column of up to 128 characters.')
-  const key = input.key.trim()
-  const a = snapshot(input.before, key, 'Before')
-  const b = snapshot(input.after, key, 'After')
+  const keys = [input?.key]
+  if (input?.secondKey !== undefined) keys.push(input.secondKey)
+  for (const [i,name] of keys.entries()) {
+    if (typeof name !== 'string' || name.length > 128 || badName(name.trim()))
+      throw Error('Choose nonblank key columns of up to 128 characters each.')
+    keys[i] = name.trim()
+  }
+  if (keys[0] === keys[1]) throw Error('Choose two different key columns.')
+  const a = snapshot(input.before, keys, 'Before')
+  const b = snapshot(input.after, keys, 'After')
   const mapping = a.names.map(name => b.names.indexOf(name))
   if (a.names.length !== b.names.length || mapping.includes(-1))
     throw Error('Use the same column names in both files. Order can differ.')
@@ -104,7 +111,7 @@ export function compare(input) {
     const old = paired.get(item.id)
     if (!old) emit('added', {afterRow:item.row})
     else {
-      const columns = a.names.filter((name,i) => name !== key && old.cols[i] !== item.cols[mapping[i]])
+      const columns = a.names.filter((name,i) => !keys.includes(name) && old.cols[i] !== item.cols[mapping[i]])
       if (columns.length) emit('changed', {beforeRow:old.row, afterRow:item.row, columns})
       else counts.unchanged++
     }

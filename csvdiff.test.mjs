@@ -41,6 +41,25 @@ assert.throws(() => diff('sku,v\nprivate-sku,"junk"x'), e => !/private|junk/.tes
 assert.throws(() => compare(null))
 assert.throws(() => diff('sku,v', 'sku,v', ' '))
 assert.throws(() => diff('sku,v', 'sku,v', '\uDFFF'))
+// A separator join would collapse both of the first two key pairs.
+const pair = {
+  before:'sku,location,cost\nA|B,C,4\nA,B|C,3\nX,001,4\nX,1,3\nY,Store,2',
+  after:'cost,location,sku\n3,B|C,A\n6, C , A|B \n4,001, X \n3,1,X\n2,store,Y',
+  key:' sku ', secondKey:' location '
+}
+const paired = compare(pair)
+assert.deepEqual(paired.counts, {before:5,after:5,added:1,removed:1,changed:1,unchanged:3,duplicate:0,blank:0,ambiguous:0})
+assert.deepEqual(paired.events[1], {kind:'changed',beforeRow:2,afterRow:3,columns:['cost']})
+assert.doesNotMatch(JSON.stringify(paired), /A\|B|B\|C|Store|location|001/)
+assert.deepEqual(compare({...pair,secondKey:undefined}),diff(pair.before,pair.after,'sku'))
+const mixed = compare({...pair,
+  before:'sku,location,cost\nX,N,1\nX, N ,2\nX,S,1\nX,,1\n ,S,1',
+  after:'sku,location,cost\nX,N,3\nX,S,1\nX, ,1\n,S,1'})
+assert.deepEqual(mixed.counts, {before:5,after:4,added:0,removed:0,changed:0,unchanged:1,duplicate:2,blank:4,ambiguous:1})
+for (const secondKey of [null, true, [], {}, 1, '', '  ', 'sku ', ' location2', 'LOCATION', 'x'.repeat(129)]) {
+  assert.throws(()=>compare({...pair,secondKey}))
+}
+for (const side of ['before','after']) assert.throws(()=>compare({...pair,[side]:'sku,cost'}),/missing/)
 const many = diff('sku,v\n'+Array.from({length:20000},(_,i) => i+',X').join('\n'))
 assert.equal(many.events.length,200)
 assert.equal(many.counts.removed,20000)
@@ -52,4 +71,4 @@ assert.ok(Buffer.byteLength(JSON.stringify(bounded)) <= 65536)
 assert.equal(bounded.counts.changed,3)
 assert.equal(bounded.truncated,true)
 assert.equal(bounded.events.length,1)
-console.log('PASS CSV matching, duplicate quarantine, logical rows, redaction, malformed CSV, width and byte limits')
+console.log('PASS single and paired CSV matching, duplicate quarantine, logical rows, redaction, malformed CSV, width and byte limits')

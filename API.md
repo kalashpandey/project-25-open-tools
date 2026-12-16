@@ -18,6 +18,14 @@ JSON
 
 Expect one conflict and one match from the first command. The second returns one each of changed, removed and added. A successful comparison exits 0 even when discrepancies need attention. Invalid tool input exits 1 with an error object on stderr. Bad CLI usage exits 2.
 
+When one SKU appears at multiple locations, add the optional `secondKey` field. This example matches both locations and reports one price change at the second record in each file.
+
+```sh
+node cli.mjs csvdiff <<'JSON'
+{"before":"sku,location,price\n001,East,4\n001,West,8","after":"price,sku,location\n5,001,East\n8,001,West","key":"sku","secondKey":"location"}
+JSON
+```
+
 For a locally exported SignOffLink file named review.json, wrap the file contents as a JSON string without pasting them into a shell command.
 
 ```sh
@@ -36,7 +44,7 @@ All arguments must be nonempty strings. Send only the named fields. Maximum size
 
 **PlanDiff.** Use an opaque customer_id, billing status and access_status. Export one row per customer when possible. Duplicates and missing records require review. Both CSVs need at least one data row. Each accepts up to 25,000 rows, 256 columns and 65,536 characters per field. A canceled subscription with paid access counts as a conflict. Check service periods and exceptions before acting. The tool cannot verify payment settlement or modify access.
 
-**CSV comparison.** Supply the same set of unique, trimmed, case-sensitive headers in any order. Maximum 128 columns, 128 characters per header or key name, 20,000 records and 16,384 characters per field. Keys are trimmed and case-sensitive. Non-key values are compared as text after line-ending normalization. Duplicate counts include every repeated row on its own side. A single row opposite duplicates is ambiguous. Blank keys are separate. None of these are paired. Event references use one-based logical record numbers including the header and ignored empty lines. A quoted multiline field stays in one record. If truncated is true, some event details have been omitted. Counts remain complete.
+**CSV comparison.** Supply the same set of unique, trimmed, case-sensitive headers in any order. Maximum 128 columns, 128 characters per header or key name, 20,000 records and 16,384 characters per field. Keys are trimmed and case-sensitive. For a single key omit `secondKey`. When provided, it must name a different column present in both snapshots. Matching and duplicate checks then use the entire pair, preserving leading zeros and component boundaries. A blank value in either key column marks that row as blank. Changing a key can produce a removal and addition. Non-key values are compared as text after line-ending normalization. Duplicate counts include every repeated row on its own side. A single row opposite duplicates is ambiguous. Blank keys are separate. None of these are paired. Event references use one-based logical record numbers including the header and ignored empty lines. A quoted multiline field stays in one record. If truncated is true, some event details have been omitted. Counts remain complete.
 
 **SignOffLink.** Pass the complete saved JSON as a string. A successful result reports waiting, changes or approved for the latest version. Up to three stages and 30 versions are supported. Internal hashes can detect inconsistent revisions and replies. Anyone able to rewrite the file could recompute them. Results cannot establish identity, prevent deletion or serve as legal proof of consent.
 

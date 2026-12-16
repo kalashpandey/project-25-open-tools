@@ -42,3 +42,9 @@ Edit the demo sources and run node demo/build.mjs to regenerate the offline page
 ## License
 
 [MIT](LICENSE) · Copyright 2026 Kalash Pandey. Retain the copyright and permission notice when reusing or distributing the toolkit. The license covers this collection only.
+
+## Multi-location inventory
+
+Try [CSV Compare](https://p25-csv-compare.heapedfox32.chatgpt.site/) and choose **Multi-location example**. SKU 001 occurs at two warehouses. With both keys selected, the sample shows one stock change, one addition, one removal and two unchanged rows. A new location for an item is reported as a removal and an addition. No transfer is inferred.
+
+Open two UTF-8 CSV files up to 512 KiB each or paste the exports. Enter the exact column names. Omit the second key if the first identifies each row. **Save redacted JSON** includes totals and record numbers across all filters without exporting headers or cell values. This browser download lists up to 200 findings within the report size limit. Check the truncation flag before sharing. Totals include all rows. See [API examples](API.md) for the optional secondKey in the CLI and MCP.

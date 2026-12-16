@@ -30,6 +30,14 @@ assert.equal(cli('signofflink',approved).state,'approved')
 const changes = cli('csvdiff',csv)
 for (const k of ['removed','added','changed']) assert.equal(changes.counts[k],1)
 assert.equal(changes.events.length,3)
+const paired = {
+  before:'sku,zone,never-repeat\nSENSITIVE,A,4\nSENSITIVE,B,3',
+  after:'zone,never-repeat,sku\nB,3,SENSITIVE\nA,6,SENSITIVE',
+  key:'sku',secondKey:'zone'
+}
+const byPair = cli('csvdiff',paired)
+assert.equal(byPair.counts.unchanged,1)
+assert.deepEqual(byPair.events,[{kind:'changed',beforeRow:2,afterRow:3}])
 const many = Array.from({length:56},(_,i)=>'k'+i+',20').join('\n')
 const more = cli('csvdiff',{...csv,after:'sku,price\n'+many})
 assert.equal(more.events.length,50)
@@ -40,6 +48,13 @@ for (const [name,args] of [
   ['csvdiff',{...csv,key:'never-repeat'}],
   ['csvdiff',{...csv,key:'x'.repeat(129)}],
   ['csvdiff',{...csv,before:'é'.repeat(262145)}],
+  ['csvdiff',{...paired,secondKey:'  sku '}],
+  ['csvdiff',{...paired,secondKey:''}],
+  ['csvdiff',{...paired,secondKey:'x'.repeat(129)}],
+  ['csvdiff',{...paired,secondKey:'missing'}],
+  ['csvdiff',{...paired,secondKey:null}],
+  ['plandiff',{...plan,secondKey:'zone'}],
+  ['signofflink',{...pending,secondKey:'zone'}],
   ['csvdiff',{...csv,file:'never-repeat'}],
   ['toString',{}]
 ]) assert.ok(cli(name,args,1).error)
@@ -60,14 +75,22 @@ const session=[
   rpc('unknown',8),
   'never-repeat',
   'x'.repeat(2097153),
+  rpc('tools/call',9,{name:'csvdiff',arguments:paired}),
+  rpc('tools/call',10,{name:'csvdiff',arguments:{...paired,secondKey:' sku '}}),
   rpc('ping','still-alive')
 ]
 const output = run('server.mjs',[],session.join('\r\n')+'\n').trim().split('\n').map(JSON.parse)
 assert.equal(output.length,session.length-1)
-const [early,init,list,billing,diff,sign,bad,missing,unknown,malformed,oversize,ping] = output
+const [early,init,list,billing,diff,sign,bad,missing,unknown,malformed,oversize,pairResult,pairError,ping] = output
 assert.equal(early.error.code,-32002)
 assert.equal(init.result.protocolVersion,'2025-11-25')
 assert.deepEqual(list.result.tools.map(t=>t.name).sort(),['csvdiff','plandiff','signofflink'])
+const schema = list.result.tools.find(t=>t.name==='csvdiff').inputSchema
+assert.deepEqual(schema.required,['before','after','key'])
+assert.equal(schema.properties.secondKey.type,'string')
+assert.equal(schema.properties.secondKey.maxLength,128)
+assert.deepEqual(pairResult.result.structuredContent,byPair)
+assert.equal(pairError.result.isError,true)
 assert.equal(billing.result.structuredContent.counts.conflict,1)
 assert.deepEqual(diff.result.structuredContent,changes)
 assert.equal(JSON.parse(sign.result.content[0].text).state,'approved')
@@ -77,4 +100,4 @@ assert.equal(unknown.error.code,-32601)
 assert.equal(malformed.error.code,-32700)
 assert.equal(oversize.error.code,-32600)
 assert.deepEqual(ping,{jsonrpc:'2.0',id:'still-alive',result:{}})
-console.log('PASS three CLI and MCP tools, review receipts, redaction, size limits, malformed inputs and protocol recovery')
+console.log('PASS three CLI and MCP tools, paired CSV keys, review receipts, redaction, size limits, malformed inputs and protocol recovery')

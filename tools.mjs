@@ -34,8 +34,9 @@ const definitions = {
     }
   },
   csvdiff: {
-    description: 'Compare two CSVs by a shared key. Return change counts and up to 50 row references without values.',
+    description: 'Compare two CSVs by one or two shared key columns. Return change counts and up to 50 row references without values.',
     fields: {before:'Original CSV text', after:'New CSV text', key:'Shared key column name'},
+    optional: {secondKey:'Second distinct key column name for matching pairs'},
     run(args) {
       const {counts,events,truncated} = compare(args)
       return {counts, events:events.slice(0,50).map(({kind,beforeRow,afterRow})=>({kind,beforeRow,afterRow})),
@@ -44,12 +45,12 @@ const definitions = {
   }
 }
 
-export const tools = Object.entries(definitions).map(([name,{description,fields}])=>({
+export const tools = Object.entries(definitions).map(([name,{description,fields,optional={}}])=>({
   name, description,
   inputSchema:{
     type:'object',
-    properties:Object.fromEntries(Object.entries(fields).map(([key,description])=>
-      [key,{type:'string',minLength:1,maxLength:key==='key'?128:fieldLimit,description}])),
+    properties:Object.fromEntries(Object.entries({...fields,...optional}).map(([key,description])=>
+      [key,{type:'string',minLength:1,maxLength:['key','secondKey'].includes(key)?128:fieldLimit,description}])),
     required:Object.keys(fields), additionalProperties:false
   },
   annotations:{readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false}
@@ -60,11 +61,16 @@ export const record = value => value !== null && typeof value==='object' && !Arr
 export async function invoke(name,args) {
   const tool = tools.find(t=>t.name===name)
   if (!tool) throw new Error('Unknown tool. Choose plandiff, signofflink or csvdiff.')
-  const keys = tool.inputSchema.required
-  if (!record(args) || Object.keys(args).length!==keys.length ||
-    keys.some(k=>!Object.hasOwn(args,k) || typeof args[k]!=='string' || !args[k].trim() ||
-      Buffer.byteLength(args[k])>fieldLimit || (k==='key' && args[k].length>128) || /\p{Cs}/u.test(args[k]))) {
-    throw new Error('Supply only nonempty UTF-8 text fields up to 512 KiB each ('+keys.join(', ')+'). Limit key to 128 characters.')
+  const {required,properties} = tool.inputSchema
+  if (!record(args) || required.some(k=>!Object.hasOwn(args,k)) ||
+    Object.entries(args).some(([k,v])=>{
+      if (!Object.hasOwn(properties,k)) return true
+      if (v===undefined && !required.includes(k)) return false
+      return typeof v!=='string' || !v.trim() || Buffer.byteLength(v)>fieldLimit ||
+        v.length>properties[k].maxLength || /\p{Cs}/u.test(v)
+    })) {
+    throw new Error('Supply nonempty UTF-8 strings up to 512 KiB each. Required fields are '+required.join(', ')+'.'+
+      (name==='csvdiff'?' Optional secondKey. Limit each key name to 128 characters.':''))
   }
   // Never surface a parser exception containing submitted content to the client.
   try { return await definitions[name].run(args) }
@@ -72,7 +78,7 @@ export async function invoke(name,args) {
     throw new Error({
       plandiff:'Check CSV headers, customer IDs, amounts and row widths. See API.md.',
       signofflink:'Review failed consistency checks. Use an original SignOffLink JSON export.',
-      csvdiff:'Check the shared key, CSV headers, row widths and size limits. See API.md.'
+      csvdiff:'Check that both files contain the selected distinct key columns. Check headers, row widths and size limits. See API.md.'
     }[name])
   }
 }

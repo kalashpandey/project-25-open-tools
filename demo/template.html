@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-SCRIPT_HASH'; style-src 'sha256-STYLE_HASH'; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
-<title>CSV Compare · Local demo</title>
+<title>CSV Compare · Compare two files by SKU and location</title>
+<meta name="description" content="Compare CSV files by one or two columns, check repeated SKUs across locations, and save a report without customer values. Local processing.">
 <style>/*STYLE*/</style>
 </head>
 <body>
@@ -18,7 +19,7 @@
 <main class="wrap">
 <section class="intro">
   <div><h1>What changed in your CSV?</h1>
-  <p>Match two exports by a shared column. Find edits, additions and missing rows.</p></div>
+  <p>Match rows by one or two columns. Find changes without uploading your data.</p></div>
   <svg class="art" viewBox="0 0 164 88" width="164" height="88" aria-hidden="true">
     <g stroke="#086455" stroke-width="1.7" stroke-linejoin="round">
       <g transform="translate(16 12) rotate(-9 30 32)"><rect width="61" height="65" rx="5" fill="#fff"/><path d="M1 14h59M1 27h59M1 40h59M1 53h59M18 14v50M42 14v50" stroke="#93bcaf" stroke-width="1"/><path d="M1 28h59v11H1z" fill="#ffddc1" stroke="none"/><path d="M8 7h19"/></g>
@@ -29,25 +30,27 @@
 </section>
 <div class="toolbar">
   <span id="sample">Fictional inventory</span>
-  <div><button id="example" type="button">Load example</button><button id="clear" type="button">Clear</button></div>
+  <div><button id="example" type="button">Basic example</button><button id="multi" type="button">Multi-location example</button><button id="clear" type="button">Clear</button></div>
 </div>
 <div class="editors">
-  <label for="before"><span>Before</span><textarea translate="no" autocomplete="off" spellcheck="false" id="before" placeholder="Paste the earlier CSV here" wrap="off"></textarea></label>
-  <label for="after"><span>After</span><textarea translate="no" autocomplete="off" spellcheck="false" id="after" placeholder="Paste the newer CSV here" wrap="off"></textarea></label>
+  <div class="editor"><div class="edithead"><label for="before">Before</label><button id="beforeOpen" type="button" aria-label="Open before CSV">Open CSV</button><input hidden type="file" id="beforeFile" accept=".csv,text/csv"></div><textarea translate="no" autocomplete="off" spellcheck="false" id="before" placeholder="Paste the earlier CSV here" wrap="off"></textarea></div>
+  <div class="editor"><div class="edithead"><label for="after">After</label><button id="afterOpen" type="button" aria-label="Open after CSV">Open CSV</button><input hidden type="file" id="afterFile" accept=".csv,text/csv"></div><textarea translate="no" autocomplete="off" spellcheck="false" id="after" placeholder="Paste the newer CSV here" wrap="off"></textarea></div>
 </div>
 <div class="actions">
   <label for="key">Key column</label>
   <input id="key" placeholder="e.g. sku" autocomplete="off" spellcheck="false">
+  <label for="secondKey">Second key <small>(optional)</small></label>
+  <input id="secondKey" placeholder="e.g. location" autocomplete="off" spellcheck="false">
   <button id="go" type="button">Compare rows <span aria-hidden="true">→</span></button>
 </div>
 <p id="error" role="alert"></p>
 <details><summary>Formatting and privacy</summary>
-  <p>Paste comma-separated text with the same unique column names in either order. Choose one key such as sku. Headers and keys ignore outer spaces and respect case. Other fields compare as text, so 03 and 3 differ.</p>
+  <p>Open UTF-8 files or paste comma-separated text with the same unique column names in either order. For repeated SKUs, use sku and location together. Both must be present on each row. Clear the second key to match by one column. Headers and keys ignore outer spaces and respect case. Other fields compare as text, so 03 and 3 differ.</p>
   <p>Each export supports up to 512 KiB, 20,000 records, 128 columns, 128 characters per header and 16,384 per field. Empty lines count toward record positions but are skipped. A quoted field can span several lines.</p>
-  <p>This page processes everything locally. The report shows header names and row numbers only. Clear the inputs before sharing your screen.</p>
+  <p>This page processes everything locally. The table shows changed column names. The JSON download contains totals and row references across all filters, with no column names or cell values. Clear the inputs before sharing your screen.</p>
 </details>
 <section id="results" hidden tabindex="-1" aria-labelledby="title">
-  <div class="report"><h2 id="title">Comparison</h2><span id="totals"></span></div>
+  <div class="report"><h2 id="title">Comparison</h2><span id="totals"></span><button id="download" type="button">↓ Save redacted JSON</button></div>
   <div id="stats" aria-label="Filter report"></div>
   <p id="note"></p>
   <p id="limit" hidden>Showing the first part of a large report. Counts cover all rows. Filters apply to the visible set only.</p>

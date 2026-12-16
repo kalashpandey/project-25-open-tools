@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-qZDBMF5j6IWw3dEJYuL8Lfv9ypPSttuLTo6d3qnSnQk='; style-src 'sha256-IcU4HCvVLdbzBS9jJ1TpJz6Ct3S93GjJ7I1xsshBznE='; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
-<title>CSV Compare · Local demo</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-EjtuX25jBho0baWgJZwcvwpReoTn4ggQSvzBR7MFCOQ='; style-src 'sha256-Mt8sU1EHwOGwq4Qyd9aYgFNp7UiYiwMy4F/VbsobaJE='; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<title>CSV Compare · Compare two files by SKU and location</title>
+<meta name="description" content="Compare CSV files by one or two columns, check repeated SKUs across locations, and save a report without customer values. Local processing.">
 <style>*{box-sizing:border-box}
 :root{--ink:#162d2a;--green:#006954;--line:#d5dfd9;--muted:#506662;--mono:ui-monospace,Consolas,monospace}
 body{margin:0;color:var(--ink);background:#f7f9f6;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
@@ -29,8 +30,8 @@ button:focus-visible,summary:focus-visible,input:focus,textarea:focus{outline:3p
 .toolbar{font-size:14px;color:var(--muted);margin-bottom:8px}
 #example{color:var(--green)}
 .editors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.editors label,.table{background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 2px 3px #24483505}
-.editors span{display:block;padding:10px 16px;border-bottom:1px solid #e3ebe6;font-size:14px;font-weight:650}
+.editor,.table{background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 2px 3px #24483505}
+.edithead{display:flex;align-items:center;justify-content:space-between;padding:5px 10px 5px 16px;border-bottom:1px solid #e3ebe6;font-size:14px;font-weight:650}
 textarea{display:block;width:100%;resize:vertical;height:162px;border:0;border-radius:0 0 12px 12px;padding:12px 16px;font:14px/1.6 var(--mono)}
 .actions{margin:18px 0 10px}
 .actions label{font-size:14px;font-weight:600}
@@ -62,18 +63,18 @@ td.removed{color:#aa3b2b}
 td.changed{color:#264f9e}
 #empty{padding:22px;text-align:center;color:var(--muted)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-@media(max-width:700px){
+@media(max-width:850px){
 .wrap{width:calc(100% - 32px)}
 .bar{height:58px}
 .art{display:none}
 .intro{margin:26px 0 17px}
 .intro p{font-size:15px}
 .editors{grid-template-columns:minmax(0,1fr);gap:12px}
-.editors span{padding:7px 12px}
+.edithead{padding:4px 8px 4px 12px}
 textarea{height:154px;padding:8px 12px}
 .toolbar,.lock,.toolbar button{font-size:13px}
 .toolbar button{padding:7px}
-.toolbar>div{white-space:nowrap}
+.toolbar>div{display:flex;flex-wrap:wrap;align-items:center}.toolbar{align-items:flex-start;gap:2px;flex-direction:column}
 .actions{display:grid;grid-template-columns:auto minmax(0,1fr)}
 input,#go{width:100%}
 #go{grid-column:1/-1}
@@ -82,6 +83,21 @@ input,#go{width:100%}
 th,td{padding:10px 6px;font-size:13px}
 th:first-child{width:29%}
 th:nth-child(2),th:nth-child(3){width:19%}
+}
+
+.editor{min-width:0}
+.edithead button,#download,#multi{color:var(--green)}
+.edithead button:hover,#download:hover{background:#e0efe8}
+.actions small{font-weight:400;color:var(--muted)}
+.actions input{width:145px}
+.report{justify-content:flex-start;gap:12px}
+#download{border:1px solid #bdcfc7;margin-left:auto;background:white}
+#download:hover{background:#e5eeea}
+@media(max-width:850px){
+.actions input{width:100%}
+.report{gap:8px}
+#download{margin-left:0}
+#sample{padding-left:7px}
 }
 </style>
 </head>
@@ -96,7 +112,7 @@ th:nth-child(2),th:nth-child(3){width:19%}
 <main class="wrap">
 <section class="intro">
   <div><h1>What changed in your CSV?</h1>
-  <p>Match two exports by a shared column. Find edits, additions and missing rows.</p></div>
+  <p>Match rows by one or two columns. Find changes without uploading your data.</p></div>
   <svg class="art" viewBox="0 0 164 88" width="164" height="88" aria-hidden="true">
     <g stroke="#086455" stroke-width="1.7" stroke-linejoin="round">
       <g transform="translate(16 12) rotate(-9 30 32)"><rect width="61" height="65" rx="5" fill="#fff"/><path d="M1 14h59M1 27h59M1 40h59M1 53h59M18 14v50M42 14v50" stroke="#93bcaf" stroke-width="1"/><path d="M1 28h59v11H1z" fill="#ffddc1" stroke="none"/><path d="M8 7h19"/></g>
@@ -107,25 +123,27 @@ th:nth-child(2),th:nth-child(3){width:19%}
 </section>
 <div class="toolbar">
   <span id="sample">Fictional inventory</span>
-  <div><button id="example" type="button">Load example</button><button id="clear" type="button">Clear</button></div>
+  <div><button id="example" type="button">Basic example</button><button id="multi" type="button">Multi-location example</button><button id="clear" type="button">Clear</button></div>
 </div>
 <div class="editors">
-  <label for="before"><span>Before</span><textarea translate="no" autocomplete="off" spellcheck="false" id="before" placeholder="Paste the earlier CSV here" wrap="off"></textarea></label>
-  <label for="after"><span>After</span><textarea translate="no" autocomplete="off" spellcheck="false" id="after" placeholder="Paste the newer CSV here" wrap="off"></textarea></label>
+  <div class="editor"><div class="edithead"><label for="before">Before</label><button id="beforeOpen" type="button" aria-label="Open before CSV">Open CSV</button><input hidden type="file" id="beforeFile" accept=".csv,text/csv"></div><textarea translate="no" autocomplete="off" spellcheck="false" id="before" placeholder="Paste the earlier CSV here" wrap="off"></textarea></div>
+  <div class="editor"><div class="edithead"><label for="after">After</label><button id="afterOpen" type="button" aria-label="Open after CSV">Open CSV</button><input hidden type="file" id="afterFile" accept=".csv,text/csv"></div><textarea translate="no" autocomplete="off" spellcheck="false" id="after" placeholder="Paste the newer CSV here" wrap="off"></textarea></div>
 </div>
 <div class="actions">
   <label for="key">Key column</label>
   <input id="key" placeholder="e.g. sku" autocomplete="off" spellcheck="false">
+  <label for="secondKey">Second key <small>(optional)</small></label>
+  <input id="secondKey" placeholder="e.g. location" autocomplete="off" spellcheck="false">
   <button id="go" type="button">Compare rows <span aria-hidden="true">→</span></button>
 </div>
 <p id="error" role="alert"></p>
 <details><summary>Formatting and privacy</summary>
-  <p>Paste comma-separated text with the same unique column names in either order. Choose one key such as sku. Headers and keys ignore outer spaces and respect case. Other fields compare as text, so 03 and 3 differ.</p>
+  <p>Open UTF-8 files or paste comma-separated text with the same unique column names in either order. For repeated SKUs, use sku and location together. Both must be present on each row. Clear the second key to match by one column. Headers and keys ignore outer spaces and respect case. Other fields compare as text, so 03 and 3 differ.</p>
   <p>Each export supports up to 512 KiB, 20,000 records, 128 columns, 128 characters per header and 16,384 per field. Empty lines count toward record positions but are skipped. A quoted field can span several lines.</p>
-  <p>This page processes everything locally. The report shows header names and row numbers only. Clear the inputs before sharing your screen.</p>
+  <p>This page processes everything locally. The table shows changed column names. The JSON download contains totals and row references across all filters, with no column names or cell values. Clear the inputs before sharing your screen.</p>
 </details>
 <section id="results" hidden tabindex="-1" aria-labelledby="title">
-  <div class="report"><h2 id="title">Comparison</h2><span id="totals"></span></div>
+  <div class="report"><h2 id="title">Comparison</h2><span id="totals"></span><button id="download" type="button">↓ Save redacted JSON</button></div>
   <div id="stats" aria-label="Filter report"></div>
   <p id="note"></p>
   <p id="limit" hidden>Showing the first part of a large report. Counts cover all rows. Filters apply to the visible set only.</p>
@@ -175,18 +193,20 @@ function* records(raw, side) {
   if (quoted) fail('Unclosed quoted field.')
 }
 
-function snapshot(raw, key, side) {
+function snapshot(raw, keys, side) {
   const rows = records(raw, side)
   const names = rows.next().value?.cols.map(s => s.trim())
   if (!names || names.some(badName) || new Set(names).size !== names.length)
     throw Error(side + ' needs unique, nonblank headers of up to 128 characters.')
-  const index = names.indexOf(key)
-  if (index < 0) throw Error(side + ' is missing the key column.')
+  const indices = keys.map(name => names.indexOf(name))
+  if (indices.includes(-1)) throw Error(side + ' is missing a selected key column.')
   const items = [], groups = new Map()
   for (const {row, cols} of rows) {
     if (items.length >= 20000) throw Error(side + ' exceeds 20,000 data records.')
     if (cols.length !== names.length) throw Error(side + ' record ' + row + ' has a different width from the header.')
-    const id = cols[index].trim()
+    const parts = indices.map(i => cols[i].trim())
+    // JSON encodes component boundaries even if a cell contains literal delimiters.
+    const id = parts.includes('') ? '' : JSON.stringify(parts)
     items.push({row, cols, id})
     if (id) groups.set(id, (groups.get(id) || 0) + 1)
   }
@@ -201,11 +221,16 @@ function snapshot(raw, key, side) {
  * A single row opposite a repeated group is ambiguous. Neither is paired.
  */
 export function compare(input) {
-  if (typeof input?.key !== 'string' || input.key.length > 128 || badName(input.key.trim()))
-    throw Error('Choose one nonblank key column of up to 128 characters.')
-  const key = input.key.trim()
-  const a = snapshot(input.before, key, 'Before')
-  const b = snapshot(input.after, key, 'After')
+  const keys = [input?.key]
+  if (input?.secondKey !== undefined) keys.push(input.secondKey)
+  for (const [i,name] of keys.entries()) {
+    if (typeof name !== 'string' || name.length > 128 || badName(name.trim()))
+      throw Error('Choose nonblank key columns of up to 128 characters each.')
+    keys[i] = name.trim()
+  }
+  if (keys[0] === keys[1]) throw Error('Choose two different key columns.')
+  const a = snapshot(input.before, keys, 'Before')
+  const b = snapshot(input.after, keys, 'After')
   const mapping = a.names.map(name => b.names.indexOf(name))
   if (a.names.length !== b.names.length || mapping.includes(-1))
     throw Error('Use the same column names in both files. Order can differ.')
@@ -241,7 +266,7 @@ export function compare(input) {
     const old = paired.get(item.id)
     if (!old) emit('added', {afterRow:item.row})
     else {
-      const columns = a.names.filter((name,i) => name !== key && old.cols[i] !== item.cols[mapping[i]])
+      const columns = a.names.filter((name,i) => !keys.includes(name) && old.cols[i] !== item.cols[mapping[i]])
       if (columns.length) emit('changed', {beforeRow:old.row, afterRow:item.row, columns})
       else counts.unchanged++
     }
@@ -253,10 +278,29 @@ const $ = id => document.getElementById(id)
 const sample = {
   before:'sku,item,price,stock\nA10,Clay cup,12,30\nA11,Small bowl,16,20\nA12,Tea tray,24,8\nA13,Stone jug,28,4\nA14,Soap dish,8,12',
   after:'sku,item,price,stock\nA11,Small bowl,16,20\nA10,Clay cup,14,22\nA13,Stone jug,28,4\nA14,Soap dish,8,10\nA15,Oval plate,18,6',
-  key:'sku'
+  key:'sku',secondKey:''
 }
-const fields = Object.keys(sample)
-const readValues = () => Object.fromEntries(fields.map(k=>[k,$(k).value]))
+const multiSample={
+  before:'sku,location,stock\n001,North,12\n001,South,7\n002,North,6\n003,East,9',
+  after:'sku,location,stock\n001,South,7\n001,North,10\n002,North,6\n003,West,9',
+  key:'sku',secondKey:'location'
+}
+const fields=Object.keys(sample)
+const readValues=()=>{
+  const values=Object.fromEntries(fields.map(k=>[k,$(k).value]))
+  if(!values.secondKey.trim())delete values.secondKey
+  return values
+}
+const matches=values=>fields.every(k=>$(k).value===values[k])
+const pending=new Map()
+function saveReport(counts,events,truncated){
+  const report={counts,truncated,rows:events.map(({kind,beforeRow,afterRow})=>({kind,beforeRow,afterRow}))}
+  const link=document.createElement('a')
+  link.href=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}))
+  link.download='comparison-summary.json'
+  link.click()
+  setTimeout(()=>URL.revokeObjectURL(link.href),1500)
+}
 const names = {changed:'Changed', added:'Added', removed:'Removed', duplicate:'Duplicate', blank:'Blank key', ambiguous:'Ambiguous'}
 const reasons = {added:'New key',removed:'Key missing',duplicate:'Repeated key',blank:'Missing key',ambiguous:'Multiple matches'}
 function element(tag, text) {
@@ -269,8 +313,10 @@ function reset(){
   $('findings').replaceChildren()
   $('stats').replaceChildren()
   $('status').textContent = $('error').textContent = ''
-  const example = fields.every(k=>$(k).value === sample[k])
-  $('sample').textContent = example ? 'Fictional inventory' : 'CSV text'
+  $('download').onclick=null
+  const example=matches(sample), multi=matches(multiSample)
+  $('multi').disabled=multi
+  $('sample').textContent = example ? 'Fictional inventory' : multi ? 'Fictional warehouses' : 'Your data'
   $('example').disabled = example
 }
 function show({counts:c,events,truncated}){
@@ -308,9 +354,11 @@ function show({counts:c,events,truncated}){
     $('stats').append(button)
   }
   filter('all')
+  $('download').onclick=()=>saveReport(c,events,truncated)
   $('results').hidden = false
 }
 function run(scroll=true){
+  if(pending.size)return
   reset()
   try{
     show(compare(readValues()))
@@ -323,18 +371,57 @@ function run(scroll=true){
   }
 }
 function setInputs(values){
-  for(const k of fields) $(k).value = values[k] ?? ''
+  pending.clear()
+  $('go').disabled=false
+  for(const k of fields) $(k).value=values[k] ?? ''
   reset()
 }
-for(const k of fields) $(k).oninput = reset
-$('clear').onclick = ()=>{setInputs({});$('before').focus()}
-$('example').onclick = ()=>{
-  if(($('before').value || $('after').value) && !confirm('Replace the current CSVs with the fictional example?')) return
-  setInputs(sample)
+for(const k of fields) $(k).oninput=()=>{
+  pending.delete(k)
+  $('go').disabled=!!pending.size
+  reset()
+}
+for(const k of ['before','after']){
+  const picker=$(k+'File')
+  $(k+'Open').onclick=()=>picker.click()
+  picker.onchange=async()=>{
+    const file=picker.files[0]
+    if(!file)return
+    picker.value=''
+    const token=Symbol()
+    pending.set(k,token)
+    $('go').disabled=true
+    reset()
+    try{
+      if(file.size>524288)throw Error('Choose a CSV up to 512 KiB.')
+      if(!file.size)throw Error('The file is empty.')
+      const bytes=await file.arrayBuffer()
+      if(pending.get(k)!==token)return
+      const text=new TextDecoder('utf-8',{fatal:true}).decode(bytes)
+      if(!text.trim()||text.includes('\0'))throw Error('Choose a UTF-8 CSV.')
+      $(k).value=text
+      reset()
+    }catch(e){
+      if(pending.get(k)!==token)return
+      $(k).value=''
+      reset()
+      $('error').textContent=(k==='before'?'Before':'After')+' cleared. '+(e instanceof TypeError?'Choose a UTF-8 CSV.':e.message)
+    } finally {
+      if(pending.get(k)===token) pending.delete(k)
+      $('go').disabled=!!pending.size
+    }
+  }
+}
+$('clear').onclick=()=>{setInputs({});$('before').focus()}
+function loadSample(values){
+  if(!matches(sample)&&!matches(multiSample)&&($('before').value||$('after').value)&&!confirm('Replace your CSVs with a fictional example?')) return
+  setInputs(values)
   run(false)
 }
-$('go').onclick = ()=>run()
-$('key').onkeydown = e=>{if(e.key==='Enter')run()}
+$('example').onclick=()=>loadSample(sample)
+$('multi').onclick=()=>loadSample(multiSample)
+$('go').onclick=()=>run()
+for(const key of ['key','secondKey'])$(key).onkeydown=e=>{if(e.key==='Enter')run()}
 setInputs(sample)
 run(false)
 </script>

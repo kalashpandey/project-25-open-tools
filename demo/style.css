@@ -22,8 +22,8 @@ button:focus-visible,summary:focus-visible,input:focus,textarea:focus{outline:3p
 .toolbar{font-size:14px;color:var(--muted);margin-bottom:8px}
 #example{color:var(--green)}
 .editors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.editors label,.table{background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 2px 3px #24483505}
-.editors span{display:block;padding:10px 16px;border-bottom:1px solid #e3ebe6;font-size:14px;font-weight:650}
+.editor,.table{background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 2px 3px #24483505}
+.edithead{display:flex;align-items:center;justify-content:space-between;padding:5px 10px 5px 16px;border-bottom:1px solid #e3ebe6;font-size:14px;font-weight:650}
 textarea{display:block;width:100%;resize:vertical;height:162px;border:0;border-radius:0 0 12px 12px;padding:12px 16px;font:14px/1.6 var(--mono)}
 .actions{margin:18px 0 10px}
 .actions label{font-size:14px;font-weight:600}
@@ -55,18 +55,18 @@ td.removed{color:#aa3b2b}
 td.changed{color:#264f9e}
 #empty{padding:22px;text-align:center;color:var(--muted)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-@media(max-width:700px){
+@media(max-width:850px){
 .wrap{width:calc(100% - 32px)}
 .bar{height:58px}
 .art{display:none}
 .intro{margin:26px 0 17px}
 .intro p{font-size:15px}
 .editors{grid-template-columns:minmax(0,1fr);gap:12px}
-.editors span{padding:7px 12px}
+.edithead{padding:4px 8px 4px 12px}
 textarea{height:154px;padding:8px 12px}
 .toolbar,.lock,.toolbar button{font-size:13px}
 .toolbar button{padding:7px}
-.toolbar>div{white-space:nowrap}
+.toolbar>div{display:flex;flex-wrap:wrap;align-items:center}.toolbar{align-items:flex-start;gap:2px;flex-direction:column}
 .actions{display:grid;grid-template-columns:auto minmax(0,1fr)}
 input,#go{width:100%}
 #go{grid-column:1/-1}
@@ -75,4 +75,19 @@ input,#go{width:100%}
 th,td{padding:10px 6px;font-size:13px}
 th:first-child{width:29%}
 th:nth-child(2),th:nth-child(3){width:19%}
+}
+
+.editor{min-width:0}
+.edithead button,#download,#multi{color:var(--green)}
+.edithead button:hover,#download:hover{background:#e0efe8}
+.actions small{font-weight:400;color:var(--muted)}
+.actions input{width:145px}
+.report{justify-content:flex-start;gap:12px}
+#download{border:1px solid #bdcfc7;margin-left:auto;background:white}
+#download:hover{background:#e5eeea}
+@media(max-width:850px){
+.actions input{width:100%}
+.report{gap:8px}
+#download{margin-left:0}
+#sample{padding-left:7px}
 }
