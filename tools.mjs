@@ -1,5 +1,6 @@
 import {reconcile} from './engines/plandiff.mjs'
 import './engines/signofflink.js'
+import './engines/pilotzero.js'
 import {compare} from './engines/csvdiff.mjs'
 
 export const limit = 2 * 1024 * 1024
@@ -10,6 +11,14 @@ export function decode(bytes) {
 }
 
 const definitions = {
+  pilotzero: {
+    description: 'Validate a PilotZero tour locally. Return step and distinct target counts only.',
+    fields: {flow:'A PilotZero tour serialized as a JSON string'},
+    run({flow}) {
+      const {steps} = globalThis.PilotValidate(JSON.parse(flow))
+      return {steps:steps.length, targets:new Set(steps.map(step=>step.target)).size}
+    }
+  },
   plandiff: {
     description: 'Count conflicts between billing and app access CSV snapshots. Returns totals and reason counts only.',
     fields: {billing: 'CSV with customer_id,status', access: 'CSV with customer_id,access_status'},
@@ -60,7 +69,7 @@ export const record = value => value !== null && typeof value==='object' && !Arr
 
 export async function invoke(name,args) {
   const tool = tools.find(t=>t.name===name)
-  if (!tool) throw new Error('Unknown tool. Choose plandiff, signofflink or csvdiff.')
+  if (!tool) throw new Error('Unknown tool. Choose plandiff, signofflink, csvdiff or pilotzero.')
   const {required,properties} = tool.inputSchema
   if (!record(args) || required.some(k=>!Object.hasOwn(args,k)) ||
     Object.entries(args).some(([k,v])=>{
@@ -76,6 +85,7 @@ export async function invoke(name,args) {
   try { return await definitions[name].run(args) }
   catch {
     throw new Error({
+      pilotzero:'Check the tour JSON, its name and 1–12 steps with target, title and body. See API.md.',
       plandiff:'Check CSV headers, customer IDs, amounts and row widths. See API.md.',
       signofflink:'Review failed consistency checks. Use an original SignOffLink JSON export.',
       csvdiff:'Check that both files contain the selected distinct key columns. Check headers, row widths and size limits. See API.md.'

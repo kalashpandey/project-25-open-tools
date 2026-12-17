@@ -32,15 +32,24 @@ For a locally exported SignOffLink file named review.json, wrap the file content
 node -e "process.stdout.write(JSON.stringify({snapshot:require('node:fs').readFileSync(0,'utf8')}))" < review.json | node cli.mjs signofflink
 ```
 
+Check the sample PilotZero tour with `node cli.mjs pilotzero < examples/pilotzero.json`. It has three steps across two distinct targets. To check your own exported tour, wrap its contents in the same way as a review.
+
+```sh
+node -e "process.stdout.write(JSON.stringify({flow:require('node:fs').readFileSync(0,'utf8')}))" < tour.json | node cli.mjs pilotzero
+```
+
 ## Inputs and results
 
 All arguments must be nonempty strings. Send only the named fields. Maximum size is 512 KiB per field and 2 MiB per serialized CLI input or MCP request line, including JSON escaping. CSV inputs are comma-separated, with a header. Quote fields containing commas or line breaks and double embedded quotes.
 
 | Tool | Required fields | Result |
 |---|---|---|
+| `pilotzero` | `flow` | Counts of steps and distinct targets, e.g. `{"steps":3,"targets":2}` |
 | `plandiff` | `billing`, `access` | Unique customer total, counts of match, review and conflict, and reason counts |
 | `csvdiff` | `before`, `after`, `key` | Complete counts, up to 50 event references and a truncation flag |
 | `signofflink` | `snapshot` | Latest review state, version number, stage count and number of replies on this version |
+
+**PilotZero.** Serialize a tour containing only `name` (1–60 characters) and `steps` (an array of 1–12 objects). Each step requires exactly `target`, `title` (1–64 characters) and `body` (1–240 characters). Use single-line text strings without control characters or bidirectional formatting controls. Lengths count Unicode code points after trimming. A target is a case-sensitive ID of 1–48 characters beginning with an ASCII letter, followed by ASCII letters, digits, underscores or hyphens. Omit the leading hash. Repeated targets count once. Validation cannot establish whether the page contains those IDs or whether the tour works in a browser.
 
 **PlanDiff.** Use an opaque customer_id, billing status and access_status. Export one row per customer when possible. Duplicates and missing records require review. Both CSVs need at least one data row. Each accepts up to 25,000 rows, 256 columns and 65,536 characters per field. A canceled subscription with paid access counts as a conflict. Check service periods and exceptions before acting. The tool cannot verify payment settlement or modify access.
 
@@ -79,4 +88,4 @@ The client sends newline-delimited JSON-RPC 2.0 over stdio. Initialize, send not
 
 ## Data handling
 
-The three tools process supplied text in memory. They provide no user-controlled file access, shell execution, network service, account modifications or telemetry. Tool results omit CSV values, header names, copy, comments and participant names. A client or remote model may still log or transmit the inputs and results. Prefer a local shell and redirected stdin for private data. Use synthetic examples for agent testing, minimize real inputs and keep credentials out of all files.
+The four tools process supplied text in memory. They provide no user-controlled file access, shell execution, network service, account modifications or telemetry. Tool results omit CSV values, header names, copy, comments and participant names. A client or remote model may still log or transmit the inputs and results. Prefer a local shell and redirected stdin for private data. Use synthetic examples for agent testing, minimize real inputs and keep credentials out of all files.

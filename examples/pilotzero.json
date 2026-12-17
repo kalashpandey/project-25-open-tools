@@ -1,0 +1,1 @@
+{"flow":"{\"name\":\"Create a board\",\"steps\":[{\"target\":\"new-board\",\"title\":\"Start a board\",\"body\":\"Choose New board to see the options.\"},{\"target\":\"template\",\"title\":\"Choose a layout\",\"body\":\"Select the weekly template.\"},{\"target\":\"template\",\"title\":\"Preview columns\",\"body\":\"Check that the layout fits your workflow.\"}]}"}

@@ -1,16 +1,19 @@
 # Project 25 • Open Tools
 
-Three checks you can run against a local export. No package installation, cloud account or API key required. Start with the synthetic examples. These are read-only operations.
+Run four read-only checks on local exports. Start with the synthetic examples. No package installation, cloud account or API key required.
 
 | Workflow | What you get | Agent instructions |
 |---|---|---|
 | CSV Compare | Added, removed and changed rows, duplicate keys and uncertain matches | [csvdiff](skills/p25-csvdiff/SKILL.md) |
 | PlanDiff | Counts of discrepancies between billing and app access | [plandiff](skills/p25-plandiff/SKILL.md) |
 | SignOffLink | Current review stage, reply count and consistency check | [signofflink](skills/p25-signofflink/SKILL.md) |
+| PilotZero | Product tour validation with step and distinct target counts | [pilotzero](skills/p25-pilotzero/SKILL.md) |
 
 ## Try it
 
-Open demo/index.html in a modern browser or serve the demo folder on localhost. Change one fictional price, compare and inspect the corresponding record numbers. The demo reads pasted CSV in memory and has no network dependency. To share a demo, serve only the demo folder on static hosting you control.
+**CSV Compare** · Open `demo/index.html` in a modern browser or serve the demo folder on localhost. Change one fictional price, compare and inspect the corresponding record numbers. The demo reads pasted CSV in memory and has no network dependency. To share a demo, serve only the demo folder on static hosting you control.
+
+**PilotZero** · Serve the [tour builder](pilotzero/README.md) from its own directory. With Python 3 installed, run `python3 -m http.server 8000 --bind 127.0.0.1 --directory pilotzero` from this folder. Open [the local builder](http://127.0.0.1:8000/) and create a tour. Each target should match one visible `data-pilot-id` attribute on the destination page. Steps can revisit the same target. Test the tour in a browser after validating the JSON.
 
 With Node.js 20 or later, run these commands from this folder in a POSIX terminal.
 
@@ -18,17 +21,18 @@ With Node.js 20 or later, run these commands from this folder in a POSIX termina
 node cli.mjs csvdiff < examples/csvdiff.json
 node cli.mjs plandiff < examples/plandiff.json
 node cli.mjs signofflink < examples/signofflink.json
+node cli.mjs pilotzero < examples/pilotzero.json
 node test.mjs
 node csvdiff.test.mjs
 ```
 
-Expect one changed, one added and one removed record, then one conflict and one match, then a waiting review. The tools summarize discrepancies. They cannot infer intent, take payments, sign documents or change access.
+Expect one changed, one added and one removed record, then one conflict and one match, then a waiting review. The PilotZero example reports three steps and two distinct targets. The tools summarize discrepancies. They cannot infer intent, take payments, sign documents or change access.
 
 ## Connect an agent
 
 [API and configuration](API.md) lists the exact JSON inputs. Use the CLI directly, or start server.mjs as a local stdio MCP server. Start with synthetic inputs. A remote agent may retain tool arguments even when the server runs locally.
 
-* **Codex** — point the project MCP configuration to the absolute server path using the TOML example. For project skills, place the three p25 folders from skills under .agents/skills.
+* **Codex** — point the project MCP configuration to the absolute server path using the TOML example. For project skills, place the four p25 folders from skills under .agents/skills.
 * **Claude Code** — use the mcpServers example in a reviewed project .mcp.json and the individual skill folders under .claude/skills.
 * **Cursor** — adapt the JSON example in .cursor/mcp.json. The same skill files can be used as workspace instructions or through supported agent skills.
 * **OpenClaw** — expose the individual SKILL.md folders in workspace skills and use the CLI with the repository root set. Use stdio only with a compatible bridge.

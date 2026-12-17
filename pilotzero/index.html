@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<title>PilotZero • Product tour builder</title><link rel="icon" href="mark.svg"><link rel="stylesheet" href="main.css"><script defer src="validate.js"></script><script defer src="runtime.js"></script><script defer src="app.js"></script></head>
+<body>
+<header><div class="bar"><strong><img src="mark.svg" width="35" height="35" alt="">PilotZero</strong><button id="guide">Install guide</button>
+<nav><input id="file" type="file" accept=".json" hidden><button id="open">Open JSON</button><button id="save">Save JSON</button>
+<button class="purple" id="export"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Export JS</button></nav></div></header>
+<main><div class="title"><div><label for="name">TOUR BUILDER</label>
+<div class="rename"><input id="name" aria-label="Tour name" maxlength="120"><label for="name" title="Rename tour"><svg viewBox="0 0 24 24"><path d="M4 16 17 3l4 4-13 13-5 1ZM14 6l4 4"/></svg></label></div></div>
+<span class="private"><svg viewBox="0 0 24 24"><path d="M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3"/></svg>Local only · Save before leaving</span></div>
+<p id="notice" role="status" hidden></p>
+<div class="layout">
+<section class="editor"><div class="row"><h2>Tour steps <small id="count"></small></h2><button id="add">＋ Add step</button></div>
+<div id="steps"></div>
+<div class="row edit"><h2 id="step"></h2><div class="group">
+<button id="up" aria-label="Move up" title="Move up">↑</button><button id="down" aria-label="Move down" title="Move down">↓</button>
+<button id="remove" aria-label="Delete step" title="Delete step"><svg viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3m3 0-1 15H7L6 6m4 4v7m4-7v7"/></svg></button></div></div>
+<label for="target">Target ID</label><input id="target" spellcheck="false" maxlength="48" aria-describedby="hint"><p id="hint">Pick a dotted target or enter your own ID.</p>
+<label for="title">Title</label><input id="title" maxlength="128"><label for="body">Message <span id="length"></span></label><textarea id="body" rows="3" maxlength="480"></textarea></section>
+<section class="preview"><div class="row"><h2><i></i>Live preview</h2><span>Sample workspace</span></div>
+<div class="canvas"><div class="window"><div class="browser"><b></b><b></b><b></b><span>workspace.demo / overview</span></div>
+<div class="sheet"><aside><div class="logo"><em></em>Fluent</div>
+<div class="navItem">▦ <span>Overview</span></div><div>◷ <span>Activity</span></div><div>☷ <span>Projects</span></div><div>⚙ <span>Settings</span></div></aside>
+<div class="dash"><div class="row"><strong>Overview</strong><button data-id="create">＋ New project</button></div>
+<div class="metrics"><button data-id="activity"><span>Active users</span><strong>2,810</strong><small>+ 18.2%</small></button>
+<button data-id="team"><span>Team members</span><strong>16</strong><small>+ 4.1%</small></button></div>
+<div class="plot">Weekly activity
+<svg viewBox="0 0 320 116" aria-hidden="true"><defs><linearGradient id="fade" x2="0" y2="1"><stop stop-color="#8861fd" stop-opacity=".38"/><stop offset="1" stop-color="#8861fd" stop-opacity=".02"/></linearGradient></defs>
+<path stroke="#ecebf3" d="M0 15h320M0 45h320M0 75h320M0 105h320"/>
+<path fill="url(#fade)" d="M0 86Q20 82 40 62T88 60T147 43T206 42T272 23Q298 0 320 12V114H0"/>
+<path stroke="#7757ef" stroke-width="3" d="M0 86Q20 82 40 62T88 60T147 43T206 42T272 23Q298 0 320 12"/></svg>
+<div class="row"><span>Mon</span><span>Wed</span><span>Fri</span><span>Sun</span></div></div></div></div>
+<article><div class="row"><span id="position"></span><div id="dots"></div></div><h3 id="headline"></h3><p id="copy"></p><div class="row"><button id="back">← Back</button><button id="next">Next →</button></div></article></div></div>
+<div class="foot" id="check"></div></section></div></main>
+<dialog><div class="row"><h2>Install your tour</h2><button id="close" aria-label="Close">✕</button></div>
+<p>1. Add each attribute to one visible element on the same page. Repeat IDs in your tour can share an element.</p><pre id="anchors"></pre>
+<p>2. Export JS and serve the file alongside your page. The tour starts when loaded. Add this after the elements are rendered.</p><pre>&lt;script defer src="./tour.js"&gt;&lt;/script&gt;</pre>
+<p>3. On your test site, run <code>PilotZero.check()</code> in the browser console. Fix missing, hidden or duplicate targets before launch. Restart with <code>PilotZero.start()</code>.</p>
+<p>Save JSON to edit later. Imported text stays in your tab. Review all copy before publishing. Anyone with the script can read it.</p>
+<p>Free, self-hosted · Guided setup under consideration at $99. No checkout.</p></dialog></body></html>

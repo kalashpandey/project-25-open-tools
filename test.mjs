@@ -1,6 +1,7 @@
 import {spawnSync} from 'node:child_process'
 import assert from 'node:assert/strict'
 import './engines/signofflink.js'
+import './engines/pilotzero.js'
 
 function run(script, args, input, status=0) {
   const r = spawnSync(process.execPath,[script,...args],{cwd:new URL('.',import.meta.url),input,timeout:15000,encoding:'utf8'})
@@ -13,6 +14,27 @@ function run(script, args, input, status=0) {
 }
 
 const cli = (name,args,status)=>JSON.parse(run('cli.mjs',[name],JSON.stringify(args),status))
+const step = {target:' next_1-A ',title:' SENSITIVE ',body:' example-secret '}
+const tour = {name:' never-repeat ',steps:[step,{...step,target:'next_1-A'},{...step,target:'Next_1-A'}]}
+const flow = {flow:JSON.stringify(tour)}
+const clean = PilotValidate(tour)
+assert.equal(clean.name,'never-repeat')
+assert.deepEqual(clean.steps[0],{target:'next_1-A',title:'SENSITIVE',body:'example-secret'})
+clean.steps[0].title='edited'
+assert.equal(JSON.stringify(tour),flow.flow)
+const result = cli('pilotzero',flow)
+assert.deepEqual(result,{steps:3,targets:2})
+const maxStep={target:'a'.repeat(48),title:'t'.repeat(64),body:'🪁'.repeat(240)}
+assert.equal(PilotValidate({name:'n'.repeat(60),steps:Array(12).fill(maxStep)}).steps.length,12)
+for (const item of [null,{}, {...step,extra:true},{...step,title:' '},{...step,body:false},
+  {...step,title:'t'.repeat(65)}, {...step,body:'b'.repeat(241)}, {...step,body:'x\u202ey'},
+  {...step,title:'x\ny'}, {...step,body:'x\u0000y'}, {...step,title:'\ud800'},
+  ...['', 'a'.repeat(49),'#x','a b','1x','x[y]','a.','x\n'].map(target=>({...step,target}))]) {
+  assert.throws(()=>PilotValidate({...tour,steps:[item]}),/Step 1/)
+}
+for (const invalid of [null,{}, {...tour,name:''}, {...tour,name:'n'.repeat(61)}, {...tour,steps:[]},
+  {...tour,steps:Array(13).fill(step)}, {...tour,steps:Array(1)}, {...tour,extra:true},
+  {...tour,['__proto__']:{}}]) assert.throws(()=>PilotValidate(invalid))
 const plan = {billing:'customer_id,status\r\nSENSITIVE,canceled\na,active\nb,paused',access:'customer_id,access_status\nSENSITIVE,paid\na,paid\nb,free'}
 const csv = {before:'sku,price\nSENSITIVE,4\nb,20',after:'sku,price\nSENSITIVE,3\nc,20',key:'sku'}
 let review = await Sign.create('SENSITIVE','example-secret',['Editor'])
@@ -56,6 +78,10 @@ for (const [name,args] of [
   ['plandiff',{...plan,secondKey:'zone'}],
   ['signofflink',{...pending,secondKey:'zone'}],
   ['csvdiff',{...csv,file:'never-repeat'}],
+  ['pilotzero',{flow:'never-repeat'}],
+  ['pilotzero',{flow:tour}],
+  ['pilotzero',{flow:JSON.stringify({...tour,extra:true})}],
+  ['pilotzero',{...flow,extra:'SENSITIVE'}],
   ['toString',{}]
 ]) assert.ok(cli(name,args,1).error)
 assert.match(run('cli.mjs',['plandiff'],Buffer.from([0xfe]),1),/JSON/)
@@ -77,14 +103,22 @@ const session=[
   'x'.repeat(2097153),
   rpc('tools/call',9,{name:'csvdiff',arguments:paired}),
   rpc('tools/call',10,{name:'csvdiff',arguments:{...paired,secondKey:' sku '}}),
+  rpc('tools/call',11,{name:'pilotzero',arguments:flow}),
+  rpc('tools/call',12,{name:'pilotzero',arguments:{flow:'SENSITIVE'}}),
   rpc('ping','still-alive')
 ]
 const output = run('server.mjs',[],session.join('\r\n')+'\n').trim().split('\n').map(JSON.parse)
 assert.equal(output.length,session.length-1)
-const [early,init,list,billing,diff,sign,bad,missing,unknown,malformed,oversize,pairResult,pairError,ping] = output
+const [early,init,list,billing,diff,sign,bad,missing,unknown,malformed,oversize,pairResult,pairError,tourResult,tourError,ping] = output
 assert.equal(early.error.code,-32002)
 assert.equal(init.result.protocolVersion,'2025-11-25')
-assert.deepEqual(list.result.tools.map(t=>t.name).sort(),['csvdiff','plandiff','signofflink'])
+assert.deepEqual(list.result.tools.map(t=>t.name).sort(),['csvdiff','pilotzero','plandiff','signofflink'])
+assert.equal(init.result.serverInfo.version,'1.2.0')
+const pilot = list.result.tools.find(t=>t.name==='pilotzero')
+assert.deepEqual(pilot.inputSchema.required,['flow'])
+assert.equal(pilot.annotations.readOnlyHint,true)
+assert.deepEqual(tourResult.result.structuredContent,result)
+assert.equal(tourError.result.isError,true)
 const schema = list.result.tools.find(t=>t.name==='csvdiff').inputSchema
 assert.deepEqual(schema.required,['before','after','key'])
 assert.equal(schema.properties.secondKey.type,'string')
@@ -100,4 +134,4 @@ assert.equal(unknown.error.code,-32601)
 assert.equal(malformed.error.code,-32700)
 assert.equal(oversize.error.code,-32600)
 assert.deepEqual(ping,{jsonrpc:'2.0',id:'still-alive',result:{}})
-console.log('PASS three CLI and MCP tools, paired CSV keys, review receipts, redaction, size limits, malformed inputs and protocol recovery')
+console.log('PASS four CLI and MCP tools, tour validation, paired CSV keys, review receipts, redaction, size limits, malformed inputs and protocol recovery')
