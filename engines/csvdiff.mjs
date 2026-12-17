@@ -38,11 +38,21 @@ function* records(raw, side) {
   if (quoted) fail('Unclosed quoted field.')
 }
 
-function snapshot(raw, keys, side) {
-  const rows = records(raw, side)
+function header(rows, side) {
   const names = rows.next().value?.cols.map(s => s.trim())
   if (!names || names.some(badName) || new Set(names).size !== names.length)
     throw Error(side + ' needs unique, nonblank headers of up to 128 characters.')
+  return names
+}
+
+// The picker reads only the header. Compare always validates both complete files.
+export function compareHeaders(raw) {
+  return header(records(raw, 'Before'), 'Before')
+}
+
+function snapshot(raw, keys, side) {
+  const rows = records(raw, side)
+  const names = header(rows, side)
   const indices = keys.map(name => names.indexOf(name))
   if (indices.includes(-1)) throw Error(side + ' is missing a selected key column.')
   const items = [], groups = new Map()
@@ -80,8 +90,20 @@ export function compare(input) {
   if (a.names.length !== b.names.length || mapping.includes(-1))
     throw Error('Use the same column names in both files. Order can differ.')
 
+  const list = input.ignoreColumns === undefined ? [] : input.ignoreColumns
+  if (!Array.isArray(list) || list.length > 128) throw Error('Choose up to 128 columns to skip.')
+  const skip = new Set()
+  for (const name of list) {
+    if (typeof name !== 'string' || !a.names.includes(name) || keys.includes(name) || skip.has(name))
+      throw Error('Skip only distinct non-key columns present in both files.')
+    skip.add(name)
+  }
+  if (skip.size && skip.size + keys.length >= a.names.length)
+    throw Error('Leave at least one non-key column to compare.')
+
   const counts = {before:a.items.length, after:b.items.length, added:0, removed:0,
     changed:0, unchanged:0, duplicate:0, blank:0, ambiguous:0}
+  if (skip.size) counts.ignored = 0
   const events = []
   let truncated = false, remaining = 63 * 1024
   function emit(kind, details) {
@@ -100,6 +122,8 @@ export function compare(input) {
     emit(kind, {[side]:item.row})
     return true
   }
+  // Keep skipped-only differences from crowding real changes out of a bounded export.
+  const skippedRows = []
   const paired = new Map()
   for (const item of a.items) {
     if (unmatched(item, a, b, 'beforeRow')) continue
@@ -111,10 +135,15 @@ export function compare(input) {
     const old = paired.get(item.id)
     if (!old) emit('added', {afterRow:item.row})
     else {
-      const columns = a.names.filter((name,i) => !keys.includes(name) && old.cols[i] !== item.cols[mapping[i]])
+      const changed = a.names.filter((name,i) => !keys.includes(name) && old.cols[i] !== item.cols[mapping[i]])
+      const columns = changed.filter(name => !skip.has(name))
       if (columns.length) emit('changed', {beforeRow:old.row, afterRow:item.row, columns})
+      else if (changed.length) skippedRows.push({beforeRow:old.row, afterRow:item.row})
       else counts.unchanged++
     }
   }
-  return {counts, events, truncated}
+  for (const row of skippedRows) emit('ignored', row)
+  const result = {counts, events, truncated}
+  if (skip.size) result.ignoredColumnCount = skip.size
+  return result
 }

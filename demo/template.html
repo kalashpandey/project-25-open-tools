@@ -43,6 +43,12 @@
   <input id="secondKey" placeholder="e.g. location" autocomplete="off" spellcheck="false">
   <button id="go" type="button">Compare rows <span aria-hidden="true">→</span></button>
 </div>
+<details id="ignoreOptions">
+  <summary>Skip columns <span id="skipCount">All fields compared</span></summary>
+  <p>Select fields that change on every export, such as timestamps. In the basic example, try skipping stock. Editing either file or key clears your selection. Rows with only skipped changes get their own count.</p>
+  <div id="ignoreList" role="group" aria-label="Columns to skip"></div>
+  <button type="button" id="restore">Compare all fields</button>
+</details>
 <p id="error" role="alert"></p>
 <details><summary>Formatting and privacy</summary>
   <p>Open UTF-8 files or paste comma-separated text with the same unique column names in either order. For repeated SKUs, use sku and location together. Both must be present on each row. Clear the second key to match by one column. Headers and keys ignore outer spaces and respect case. Other fields compare as text, so 03 and 3 differ.</p>
@@ -52,8 +58,9 @@
 <section id="results" hidden tabindex="-1" aria-labelledby="title">
   <div class="report"><h2 id="title">Comparison</h2><span id="totals"></span><button id="download" type="button">↓ Save redacted JSON</button></div>
   <div id="stats" aria-label="Filter report"></div>
+  <p id="scope" hidden></p>
   <p id="note"></p>
-  <p id="limit" hidden>Showing the first part of a large report. Counts cover all rows. Filters apply to the visible set only.</p>
+  <p id="limit" hidden>Showing part of a large report. Skipped-only changes come last. Counts cover all rows. Filters apply to the visible set only.</p>
   <div class="table"><table><thead><tr><th>Finding</th><th>Before</th><th>After</th><th>Details</th></tr></thead><tbody id="findings"></tbody></table>
     <p id="empty" hidden></p>
   </div>

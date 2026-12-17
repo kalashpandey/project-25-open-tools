@@ -49,6 +49,15 @@ const approved = {snapshot:JSON.stringify(review)}
 assert.deepEqual(cli('plandiff',plan).counts,{match:1,review:1,conflict:1})
 assert.deepEqual(cli('signofflink',pending),{state:'waiting',stages:1,version:1,replies:0})
 assert.equal(cli('signofflink',approved).state,'approved')
+const volatile = {before:'id,v,SENSITIVE\n1,2,t1\n2,3,t1',after:'id,v,SENSITIVE\n1,4,t2\n2,3,t2',
+  key:'id',ignoreColumns:'["SENSITIVE"]'}
+const scoped = cli('csvdiff',volatile)
+assert.equal(scoped.ignoredColumnCount,1)
+assert.deepEqual(scoped.events.map(e=>e.kind),['changed','ignored'])
+assert.equal(scoped.counts.ignored,1)
+for (const spec of ['["id"]','["v","SENSITIVE"]','["missing"]','[1]','null','{}','[',true,['v']]){
+  cli('csvdiff',{...volatile,ignoreColumns:spec},1)
+}
 const changes = cli('csvdiff',csv)
 for (const k of ['removed','added','changed']) assert.equal(changes.counts[k],1)
 assert.equal(changes.events.length,3)
@@ -105,11 +114,12 @@ const session=[
   rpc('tools/call',10,{name:'csvdiff',arguments:{...paired,secondKey:' sku '}}),
   rpc('tools/call',11,{name:'pilotzero',arguments:flow}),
   rpc('tools/call',12,{name:'pilotzero',arguments:{flow:'SENSITIVE'}}),
+  rpc('tools/call',13,{name:'csvdiff',arguments:volatile}),
   rpc('ping','still-alive')
 ]
 const output = run('server.mjs',[],session.join('\r\n')+'\n').trim().split('\n').map(JSON.parse)
 assert.equal(output.length,session.length-1)
-const [early,init,list,billing,diff,sign,bad,missing,unknown,malformed,oversize,pairResult,pairError,tourResult,tourError,ping] = output
+const [early,init,list,billing,diff,sign,bad,missing,unknown,malformed,oversize,pairResult,pairError,tourResult,tourError,scopedResult,ping] = output
 assert.equal(early.error.code,-32002)
 assert.equal(init.result.protocolVersion,'2025-11-25')
 assert.deepEqual(list.result.tools.map(t=>t.name).sort(),['csvdiff','pilotzero','plandiff','signofflink'])
@@ -121,6 +131,8 @@ assert.deepEqual(tourResult.result.structuredContent,result)
 assert.equal(tourError.result.isError,true)
 const schema = list.result.tools.find(t=>t.name==='csvdiff').inputSchema
 assert.deepEqual(schema.required,['before','after','key'])
+assert.equal(schema.properties.ignoreColumns.type,'string')
+assert.deepEqual(scopedResult.result.structuredContent,scoped)
 assert.equal(schema.properties.secondKey.type,'string')
 assert.equal(schema.properties.secondKey.maxLength,128)
 assert.deepEqual(pairResult.result.structuredContent,byPair)

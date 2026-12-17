@@ -54,3 +54,17 @@ Edit the demo sources and run node demo/build.mjs to regenerate the offline page
 Try [CSV Compare](https://p25-csv-compare.heapedfox32.chatgpt.site/) and choose **Multi-location example**. SKU 001 occurs at two warehouses. With both keys selected, the sample shows one stock change, one addition, one removal and two unchanged rows. A new location for an item is reported as a removal and an addition. No transfer is inferred.
 
 Open two UTF-8 CSV files up to 512 KiB each or paste the exports. Enter the exact column names. Omit the second key if the first identifies each row. **Save redacted JSON** includes totals and record numbers across all filters without exporting headers or cell values. This browser download lists up to 200 findings within the report size limit. Check the truncation flag before sharing. Totals include all rows. See [API examples](API.md) for the optional secondKey in the CLI and MCP.
+
+## Skip volatile CSV columns
+
+In the basic browser example, open **Skip columns**, select **stock** and compare. One row has a price change and another changed only in stock. Check **Skipped only** to see the latter. Editing either file or key clears the selection.
+
+For the CLI and MCP, send the optional `ignoreColumns` field as a JSON string. Keep at least one non-key comparison column. Both files still need matching headers. Try this in a POSIX shell.
+
+```sh
+node cli.mjs csvdiff <<'JSON'
+{"before":"sku,price,updated_at\n1,8,Mon\n2,4,Mon","after":"sku,price,updated_at\n1,8,Tue\n2,6,Tue","key":"sku","ignoreColumns":"[\"updated_at\"]"}
+JSON
+```
+
+Expect one changed row and one ignored row. Skipped-only differences are counted separately and placed after other findings. The redacted summary includes the number of excluded columns without identifying them.

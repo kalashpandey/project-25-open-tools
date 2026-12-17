@@ -72,3 +72,29 @@ assert.equal(bounded.counts.changed,3)
 assert.equal(bounded.truncated,true)
 assert.equal(bounded.events.length,1)
 console.log('PASS single and paired CSV matching, duplicate quarantine, logical rows, redaction, malformed CSV, width and byte limits')
+const scopedInput = {
+  before:'sku,zone,"time,UTC",stock,run\n1,W,12,5,x\n2,W,12,6,x\n3,W,12,7,x',
+  after:'zone,stock,sku,run,"time,UTC"\nW,5,1,y,18\nW,9,2,y,18\nW,7,3,x,12',
+  key:'sku',secondKey:'zone',ignoreColumns:['time,UTC','run']
+}
+const scoped = compare(scopedInput)
+assert.equal(scoped.ignoredColumnCount,2)
+assert.equal(scoped.counts.unchanged,1)
+assert.equal(scoped.counts.ignored,1)
+assert.deepEqual(scoped.events,[
+  {kind:'changed',beforeRow:3,afterRow:3,columns:['stock']},
+  {kind:'ignored',beforeRow:2,afterRow:2}
+])
+for(const ignoreColumns of [null,{},'run',['run','run'],['sku'],['zone'],['time,UTC','stock','run'],['RUN'],[null]]){
+  assert.throws(()=>compare({...scopedInput,ignoreColumns}))
+}
+const vol = date=>'id,stock,time\n'+Array.from({length:400},(_,i)=>[i,i===399?date:'1',date].join(',')).join('\n')
+const capped=compare({before:vol('a'),after:vol('b'),key:'id',ignoreColumns:['time']})
+assert.equal(capped.counts.ignored,399)
+assert.equal(capped.counts.changed,1)
+assert.equal(capped.events[0].beforeRow,401)
+assert.equal(capped.truncated,true)
+const unsafe=compare({before:'id,a,b\n1,a,x\n1,b,y\n,c,z',after:'id,a,b\n1,a,t',key:'id',ignoreColumns:['b']})
+assert.deepEqual(unsafe.events.map(e=>e.kind),['duplicate','duplicate','blank','ambiguous'])
+assert.equal(unsafe.counts.ignored,0)
+console.log('PASS exclusions, quoted headers, key protection, complete counts and real-change priority')

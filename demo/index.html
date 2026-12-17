@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-EjtuX25jBho0baWgJZwcvwpReoTn4ggQSvzBR7MFCOQ='; style-src 'sha256-Mt8sU1EHwOGwq4Qyd9aYgFNp7UiYiwMy4F/VbsobaJE='; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-QKI1UOk/5oJDzi0RTq0zM3rx0F6itU9hhUc6v/VGQ1g='; style-src 'sha256-HjUCju0xCvzYf/uX3BWm6DmZ90VPF4Rdh4HTeqXTiXs='; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
 <title>CSV Compare · Compare two files by SKU and location</title>
 <meta name="description" content="Compare CSV files by one or two columns, check repeated SKUs across locations, and save a report without customer values. Local processing.">
 <style>*{box-sizing:border-box}
@@ -99,6 +99,18 @@ th:nth-child(2),th:nth-child(3){width:19%}
 #download{margin-left:0}
 #sample{padding-left:7px}
 }
+#ignoreOptions{margin:14px 0 5px;color:var(--ink)}
+#ignoreOptions summary{font-weight:650;color:var(--green)}
+#skipCount{margin-left:7px;padding:4px 8px;border-radius:12px;font-size:12px;background:#e3eee7;color:#325649}
+#ignoreOptions[open]{padding:10px 14px 16px;border-radius:12px;background:white;border:1px solid var(--line)}
+#ignoreList{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0}
+#ignoreList label{display:flex;align-items:center;gap:6px;padding:7px 11px;border:1px solid #c7d8ce;border-radius:8px;cursor:pointer;max-width:100%;font:14px var(--mono)}
+#ignoreList input{width:17px;height:17px;margin:0;flex:none;accent-color:var(--green)}
+#ignoreList label:has(:checked){background:#fff1dc;border-color:#be854d}
+#scope,#ignoreList bdi{overflow-wrap:anywhere}
+#scope{background:#fff1dc;color:#704119;border-radius:8px;padding:10px 14px;margin:10px 0;font-size:14px}
+#restore{margin-top:10px;color:var(--green)}
+td.ignored{color:var(--muted)}
 </style>
 </head>
 <body>
@@ -136,6 +148,12 @@ th:nth-child(2),th:nth-child(3){width:19%}
   <input id="secondKey" placeholder="e.g. location" autocomplete="off" spellcheck="false">
   <button id="go" type="button">Compare rows <span aria-hidden="true">→</span></button>
 </div>
+<details id="ignoreOptions">
+  <summary>Skip columns <span id="skipCount">All fields compared</span></summary>
+  <p>Select fields that change on every export, such as timestamps. In the basic example, try skipping stock. Editing either file or key clears your selection. Rows with only skipped changes get their own count.</p>
+  <div id="ignoreList" role="group" aria-label="Columns to skip"></div>
+  <button type="button" id="restore">Compare all fields</button>
+</details>
 <p id="error" role="alert"></p>
 <details><summary>Formatting and privacy</summary>
   <p>Open UTF-8 files or paste comma-separated text with the same unique column names in either order. For repeated SKUs, use sku and location together. Both must be present on each row. Clear the second key to match by one column. Headers and keys ignore outer spaces and respect case. Other fields compare as text, so 03 and 3 differ.</p>
@@ -145,8 +163,9 @@ th:nth-child(2),th:nth-child(3){width:19%}
 <section id="results" hidden tabindex="-1" aria-labelledby="title">
   <div class="report"><h2 id="title">Comparison</h2><span id="totals"></span><button id="download" type="button">↓ Save redacted JSON</button></div>
   <div id="stats" aria-label="Filter report"></div>
+  <p id="scope" hidden></p>
   <p id="note"></p>
-  <p id="limit" hidden>Showing the first part of a large report. Counts cover all rows. Filters apply to the visible set only.</p>
+  <p id="limit" hidden>Showing part of a large report. Skipped-only changes come last. Counts cover all rows. Filters apply to the visible set only.</p>
   <div class="table"><table><thead><tr><th>Finding</th><th>Before</th><th>After</th><th>Details</th></tr></thead><tbody id="findings"></tbody></table>
     <p id="empty" hidden></p>
   </div>
@@ -193,11 +212,21 @@ function* records(raw, side) {
   if (quoted) fail('Unclosed quoted field.')
 }
 
-function snapshot(raw, keys, side) {
-  const rows = records(raw, side)
+function header(rows, side) {
   const names = rows.next().value?.cols.map(s => s.trim())
   if (!names || names.some(badName) || new Set(names).size !== names.length)
     throw Error(side + ' needs unique, nonblank headers of up to 128 characters.')
+  return names
+}
+
+// The picker reads only the header. Compare always validates both complete files.
+export function compareHeaders(raw) {
+  return header(records(raw, 'Before'), 'Before')
+}
+
+function snapshot(raw, keys, side) {
+  const rows = records(raw, side)
+  const names = header(rows, side)
   const indices = keys.map(name => names.indexOf(name))
   if (indices.includes(-1)) throw Error(side + ' is missing a selected key column.')
   const items = [], groups = new Map()
@@ -235,8 +264,20 @@ export function compare(input) {
   if (a.names.length !== b.names.length || mapping.includes(-1))
     throw Error('Use the same column names in both files. Order can differ.')
 
+  const list = input.ignoreColumns === undefined ? [] : input.ignoreColumns
+  if (!Array.isArray(list) || list.length > 128) throw Error('Choose up to 128 columns to skip.')
+  const skip = new Set()
+  for (const name of list) {
+    if (typeof name !== 'string' || !a.names.includes(name) || keys.includes(name) || skip.has(name))
+      throw Error('Skip only distinct non-key columns present in both files.')
+    skip.add(name)
+  }
+  if (skip.size && skip.size + keys.length >= a.names.length)
+    throw Error('Leave at least one non-key column to compare.')
+
   const counts = {before:a.items.length, after:b.items.length, added:0, removed:0,
     changed:0, unchanged:0, duplicate:0, blank:0, ambiguous:0}
+  if (skip.size) counts.ignored = 0
   const events = []
   let truncated = false, remaining = 63 * 1024
   function emit(kind, details) {
@@ -255,6 +296,8 @@ export function compare(input) {
     emit(kind, {[side]:item.row})
     return true
   }
+  // Keep skipped-only differences from crowding real changes out of a bounded export.
+  const skippedRows = []
   const paired = new Map()
   for (const item of a.items) {
     if (unmatched(item, a, b, 'beforeRow')) continue
@@ -266,12 +309,17 @@ export function compare(input) {
     const old = paired.get(item.id)
     if (!old) emit('added', {afterRow:item.row})
     else {
-      const columns = a.names.filter((name,i) => !keys.includes(name) && old.cols[i] !== item.cols[mapping[i]])
+      const changed = a.names.filter((name,i) => !keys.includes(name) && old.cols[i] !== item.cols[mapping[i]])
+      const columns = changed.filter(name => !skip.has(name))
       if (columns.length) emit('changed', {beforeRow:old.row, afterRow:item.row, columns})
+      else if (changed.length) skippedRows.push({beforeRow:old.row, afterRow:item.row})
       else counts.unchanged++
     }
   }
-  return {counts, events, truncated}
+  for (const row of skippedRows) emit('ignored', row)
+  const result = {counts, events, truncated}
+  if (skip.size) result.ignoredColumnCount = skip.size
+  return result
 }
 
 const $ = id => document.getElementById(id)
@@ -286,23 +334,61 @@ const multiSample={
   key:'sku',secondKey:'location'
 }
 const fields=Object.keys(sample)
+const skipped = new Set()
+function changedScope(){
+  $('skipCount').textContent=skipped.size ? skipped.size+' skipped' : 'All fields compared'
+  $('restore').hidden=!skipped.size
+  reset()
+}
+function refreshPicker(){
+  skipped.clear()
+  changedScope()
+  const picker=$('ignoreList')
+  picker.replaceChildren()
+  if(pending.size || !$('before').value.trim()){
+    picker.textContent='Open or paste the earlier CSV first.'
+    return
+  }
+  try {
+    const keys=[$('key').value.trim(),$('secondKey').value.trim()]
+    const headers=compareHeaders($('before').value).filter(name=>!keys.includes(name))
+    if(headers.length<2){
+      picker.textContent='Keep at least one non-key column for comparison.'
+      return
+    }
+    for(const name of headers){
+      const label=element('label',''), box=element('input','')
+      box.type='checkbox'
+      box.onchange=()=>{
+        if(box.checked) skipped.add(name)
+        else skipped.delete(name)
+        changedScope()
+      }
+      label.append(box,element('bdi',name))
+      picker.append(label)
+    }
+  } catch(e) {picker.textContent=e.message}
+}
+$('restore').onclick=refreshPicker
 const readValues=()=>{
   const values=Object.fromEntries(fields.map(k=>[k,$(k).value]))
   if(!values.secondKey.trim())delete values.secondKey
+  if (skipped.size) values.ignoreColumns=[...skipped]
   return values
 }
 const matches=values=>fields.every(k=>$(k).value===values[k])
 const pending=new Map()
 function saveReport(counts,events,truncated){
   const report={counts,truncated,rows:events.map(({kind,beforeRow,afterRow})=>({kind,beforeRow,afterRow}))}
+  if (skipped.size) report.ignoredColumnCount=skipped.size
   const link=document.createElement('a')
   link.href=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}))
   link.download='comparison-summary.json'
   link.click()
   setTimeout(()=>URL.revokeObjectURL(link.href),1500)
 }
-const names = {changed:'Changed', added:'Added', removed:'Removed', duplicate:'Duplicate', blank:'Blank key', ambiguous:'Ambiguous'}
-const reasons = {added:'New key',removed:'Key missing',duplicate:'Repeated key',blank:'Missing key',ambiguous:'Multiple matches'}
+const names = {ignored:'Skipped only',changed:'Changed', added:'Added', removed:'Removed', duplicate:'Duplicate', blank:'Blank key', ambiguous:'Ambiguous'}
+const reasons = {ignored:'Only skipped fields differ',added:'New key',removed:'Key missing',duplicate:'Repeated key',blank:'Missing key',ambiguous:'Multiple matches'}
 function element(tag, text) {
   const e = document.createElement(tag)
   e.textContent = text
@@ -312,6 +398,8 @@ function reset(){
   $('results').hidden = true
   $('findings').replaceChildren()
   $('stats').replaceChildren()
+  $('scope').replaceChildren()
+  $('scope').hidden=true
   $('status').textContent = $('error').textContent = ''
   $('download').onclick=null
   const example=matches(sample), multi=matches(multiSample)
@@ -325,6 +413,16 @@ function show({counts:c,events,truncated}){
   const review = c.duplicate + c.blank + c.ambiguous
   $('note').textContent = 'Row numbers count the header as a record.' + (review ? ' Duplicate and blank keys and their ambiguous matches were excluded from change counts.' : '')
   const filters = {All:['all',c.changed+c.added+c.removed+review],Changed:['changed',c.changed],Added:['added',c.added],Removed:['removed',c.removed],'Needs review':['review',review]}
+  if (skipped.size){
+    filters.All[1]+=c.ignored
+    filters['Skipped only']=['ignored',c.ignored]
+    $('scope').hidden=false
+    $('scope').append('Skipped columns · ')
+    for(const [i,name] of [...skipped].entries()){
+      if(i) $('scope').append(', ')
+      $('scope').append(element('bdi',name))
+    }
+  }
   function filter(type){
     for(const button of $('stats').children) button.setAttribute('aria-pressed', String(button.value === type))
     const rows = events.filter(e => type === 'all' || type === e.kind || (type === 'review' && ['duplicate','blank','ambiguous'].includes(e.kind)))
@@ -344,7 +442,7 @@ function show({counts:c,events,truncated}){
       $('findings').append(row)
     }
     $('empty').hidden = rows.length !== 0
-    $('empty').textContent = type === 'all' ? 'No differences or key issues found.' : 'No findings in this view.'
+    $('empty').textContent = truncated ? 'No matching rows in the displayed portion.' : type === 'all' ? 'No differences or key issues found.' : 'No findings in this view.'
     $('status').textContent = 'Findings shown: '+rows.length
   }
   for(const [label,[kind,n]] of Object.entries(filters)){
@@ -374,12 +472,12 @@ function setInputs(values){
   pending.clear()
   $('go').disabled=false
   for(const k of fields) $(k).value=values[k] ?? ''
-  reset()
+  refreshPicker()
 }
 for(const k of fields) $(k).oninput=()=>{
   pending.delete(k)
   $('go').disabled=!!pending.size
-  reset()
+  refreshPicker()
 }
 for(const k of ['before','after']){
   const picker=$(k+'File')
@@ -391,7 +489,7 @@ for(const k of ['before','after']){
     const token=Symbol()
     pending.set(k,token)
     $('go').disabled=true
-    reset()
+    refreshPicker()
     try{
       if(file.size>524288)throw Error('Choose a CSV up to 512 KiB.')
       if(!file.size)throw Error('The file is empty.')
@@ -407,7 +505,12 @@ for(const k of ['before','after']){
       reset()
       $('error').textContent=(k==='before'?'Before':'After')+' cleared. '+(e instanceof TypeError?'Choose a UTF-8 CSV.':e.message)
     } finally {
-      if(pending.get(k)===token) pending.delete(k)
+      if(pending.get(k)===token){
+        pending.delete(k)
+        const message=$('error').textContent
+        refreshPicker()
+        $('error').textContent=message
+      }
       $('go').disabled=!!pending.size
     }
   }
