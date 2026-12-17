@@ -17,6 +17,9 @@
 <button id="up" aria-label="Move up" title="Move up">↑</button><button id="down" aria-label="Move down" title="Move down">↓</button>
 <button id="remove" aria-label="Delete step" title="Delete step"><svg viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3m3 0-1 15H7L6 6m4 4v7m4-7v7"/></svg></button></div></div>
 <label for="target">Target ID</label><input id="target" spellcheck="false" maxlength="48" aria-describedby="hint"><p id="hint">Pick a dotted target or enter your own ID.</p>
+<div class="delay"><label for="wait">Wait for target</label>
+<select id="wait" aria-describedby="delayHint"><option value="0">No wait</option><option value="1">1 sec</option><option value="2">2 sec</option><option value="3">3 sec</option><option value="4">4 sec</option><option value="5">5 sec</option><option value="6">6 sec</option><option value="7">7 sec</option><option value="8">8 sec</option><option value="9">9 sec</option><option value="10">10 sec</option></select></div>
+<p id="delayHint">If this step loads late, wait up to the selected time.</p>
 <label for="title">Title</label><input id="title" maxlength="128"><label for="body">Message <span id="length"></span></label><textarea id="body" rows="3" maxlength="480"></textarea></section>
 <section class="preview"><div class="row"><h2><i></i>Live preview</h2><span>Sample workspace</span></div>
 <div class="canvas"><div class="window"><div class="browser"><b></b><b></b><b></b><span>workspace.demo / overview</span></div>
@@ -37,5 +40,6 @@
 <p>1. Add each attribute to one visible element on the same page. Repeat IDs in your tour can share an element.</p><pre id="anchors"></pre>
 <p>2. Export JS and serve the file alongside your page. The tour starts when loaded. Add this after the elements are rendered.</p><pre>&lt;script defer src="./tour.js"&gt;&lt;/script&gt;</pre>
 <p>3. On your test site, run <code>PilotZero.check()</code> in the browser console. Fix missing, hidden or duplicate targets before launch. Restart with <code>PilotZero.start()</code>.</p>
+<p>For content that loads late, choose a wait for that step. The exported script rechecks missing or hidden targets until time runs out. Duplicates need immediate attention. The preview uses static sample targets.</p>
 <p>Save JSON to edit later. Imported text stays in your tab. Review all copy before publishing. Anyone with the script can read it.</p>
 <p>Free, self-hosted · Guided setup under consideration at $99. No checkout.</p></dialog></body></html>

@@ -76,12 +76,21 @@
       b.addEventListener('click', onClick);
       return b;
     }
-    function show(i) {
+    let poll
+    function cancelWait() {
+      clearTimeout(poll)
+      poll = undefined
+    }
+    function show(i, settled = false) {
+      cancelWait()
       index = i;
       const {target, title, body} = steps[index];
       const last = i === steps.length-1;
       const result = inspect(target);
       status = result.status;
+      const seconds = steps[i].waitSeconds || 0;
+      const waiting = !settled && Number.isInteger(seconds) && seconds > 0 && seconds <= 10 &&
+        (status === 'missing' || status === 'hidden');
       anchor = status === 'ready' ? result.node : null;
       anchor?.scrollIntoView({block:'center', inline:'nearest', behavior:'instant'});
       card.replaceChildren();
@@ -100,7 +109,11 @@
       heading.setAttribute('aria-describedby', 'pilot-copy');
       const description = element(card, 'div', body, {color:muted, whiteSpace:'pre-wrap'});
       description.id = 'pilot-copy';
-      if (!anchor) {
+      if (waiting) {
+        const notice = element(description, 'div', null, {background:'#1a4050', color:mint, marginTop:'16px', padding:'12px', borderRadius:'8px', fontSize:'14px'});
+        element(notice, 'strong', 'Waiting for target · '+target, {display:'block'});
+        element(notice, 'span', 'Checking for up to '+seconds+' second'+(seconds === 1 ? '' : 's')+'.', {});
+      } else if (!anchor) {
         const issue = {missing:'Missing target', duplicate:'Duplicate target', hidden:'Hidden target'}[status];
         const fix = {missing:'Add this ID to one page element.', duplicate:'Keep this ID on just one element.',
           hidden:'Make the element visible and give it a size.'}[status];
@@ -110,19 +123,37 @@
       }
       const actions = element(card, 'div', null, {...row, marginTop:'24px'});
       if (i > 0) button(actions, 'Back', () => show(i-1));
-      if (!anchor) button(actions, 'Retry', () => show(i));
+      if (!anchor && !waiting) button(actions, 'Retry', () => show(i));
       const next = button(actions, anchor ? (last ? 'Finish' : 'Next →') : (last ? 'Exit' : 'Skip step'), advance, true);
       next.style.marginLeft = 'auto';
       card.scrollTop = 0;
       layout();
       heading.focus({preventScroll:true});
-      signal('step');
+      if (!waiting) {
+        signal('step');
+        return;
+      }
+      // Only the current step may change the card. Navigation cancels its pending check.
+      const until = performance.now() + seconds * 1000;
+      function recheck() {
+        if (!host || index !== i) return;
+        const current = inspect(target).status;
+        const left = until - performance.now();
+        if (current === 'ready' || current === 'duplicate' || left <= 0) {
+          show(i, true);
+          return;
+        }
+        poll = setTimeout(recheck, Math.min(100, Math.ceil(left)));
+      }
+      poll = setTimeout(recheck, 100);
+      signal('wait');
     }
     function advance() {
       if (index < steps.length-1) show(index+1);
       else close(anchor ? 'finish' : 'exit');
     }
     function close(action) {
+      cancelWait();
       document.removeEventListener('DOMContentLoaded', start);
       if (!host) return;
       window.removeEventListener('resize', queueLayout);
@@ -177,8 +208,9 @@
   }
   const license = '/* PilotZero\nMIT License\n\nCopyright (c) 2026 Kalash Pandey\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the "Software"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n*/\n';
   globalThis.PilotExport = function (flow) {
-    const data = JSON.stringify({name:flow.name, steps:flow.steps.map(({target,title,body}) => ({target,title,body}))})
+    const data = JSON.stringify({name:flow.name, steps:flow.steps.map(({target,title,body,waitSeconds}) => ({target,title,body,waitSeconds}))})
       .replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
-    return license + ';(' + runTour.toString() + ')(' + data + ');\n';
+    // A UTF-8 signature preserves multilingual text on pages without a declared charset.
+    return '\uFEFF' + license + ';(' + runTour.toString() + ')(' + data + ');\n';
   };
 })();

@@ -107,3 +107,9 @@ aside{display:none}.sheet{display:block}
 .editor{padding-inline:15px}.browser span{transform:none}.canvas{padding-top:24px}
 }
 @media(min-width:851px){article.long{position:relative;bottom:0;left:5%;margin:-90px 0 -50px;transform:translateY(25px)}}
+
+.delay{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:14px}
+.delay label{margin:0}
+.delay select{font:inherit;font-size:14px;padding:7px 10px;color:inherit;background:white;border:1px solid #d9dbe6;border-radius:8px}
+#delayHint{font-size:12px;color:var(--sub);margin-top:4px}
+#steps small{margin-left:auto;color:#5333c9;font-weight:600;background:#e9e5ff;padding:2px 6px;border-radius:6px}

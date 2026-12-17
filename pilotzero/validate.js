@@ -31,12 +31,18 @@ globalThis.PilotValidate = function PilotValidate(flow) {
   for (let i = 0; i < items.length; i++) {
     const label = 'Step ' + (i + 1)
     const item = Object.hasOwn(items,i) ? items[i] : null
-    shape(item, ['target','title','body'], label)
+    const timed = item != null && Object.hasOwn(item, 'waitSeconds')
+    const fields = ['target','title','body']
+    if (timed) fields.push('waitSeconds')
+    shape(item, fields, label)
+    if (timed && (!Number.isInteger(item.waitSeconds) || item.waitSeconds < 0 || item.waitSeconds > 10)) {
+      throw new Error(label + ' waitSeconds must be a whole number from 0 to 10.')
+    }
     const target = field(item.target,48,label + ' target')
     if (!/^[a-zA-Z][a-zA-Z0-9_-]{0,47}$/.test(target)) {
       throw new Error(label + ' target must start with a letter. Use only A–Z, a–z, digits, underscores and hyphens.')
     }
-    steps.push({target, title:field(item.title,64,label + ' title'), body:field(item.body,240,label + ' body')})
+    steps.push({...(timed ? {waitSeconds:item.waitSeconds} : {}), target, title:field(item.title,64,label + ' title'), body:field(item.body,240,label + ' body')})
   }
   return {name, steps}
 }

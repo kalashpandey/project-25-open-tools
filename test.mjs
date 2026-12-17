@@ -17,6 +17,13 @@ const cli = (name,args,status)=>JSON.parse(run('cli.mjs',[name],JSON.stringify(a
 const step = {target:' next_1-A ',title:' SENSITIVE ',body:' example-secret '}
 const tour = {name:' never-repeat ',steps:[step,{...step,target:'next_1-A'},{...step,target:'Next_1-A'}]}
 const flow = {flow:JSON.stringify(tour)}
+const timed = {flow:JSON.stringify({...tour,steps:[{...step,waitSeconds:10},{...step,waitSeconds:1},{...step,waitSeconds:0}]})}
+const timing = cli('pilotzero',timed)
+assert.deepEqual(timing,{steps:3,targets:1,timedSteps:2,maxWaitSeconds:10})
+for(const waitSeconds of [null,false,-1,1.5,11,'1',{},[]]){
+  const invalid = {flow:JSON.stringify({...tour,steps:[{...step,waitSeconds}]})}
+  cli('pilotzero',invalid,1)
+}
 const clean = PilotValidate(tour)
 assert.equal(clean.name,'never-repeat')
 assert.deepEqual(clean.steps[0],{target:'next_1-A',title:'SENSITIVE',body:'example-secret'})
@@ -115,11 +122,12 @@ const session=[
   rpc('tools/call',11,{name:'pilotzero',arguments:flow}),
   rpc('tools/call',12,{name:'pilotzero',arguments:{flow:'SENSITIVE'}}),
   rpc('tools/call',13,{name:'csvdiff',arguments:volatile}),
+  rpc('tools/call',14,{name:'pilotzero',arguments:timed}),
   rpc('ping','still-alive')
 ]
 const output = run('server.mjs',[],session.join('\r\n')+'\n').trim().split('\n').map(JSON.parse)
 assert.equal(output.length,session.length-1)
-const [early,init,list,billing,diff,sign,bad,missing,unknown,malformed,oversize,pairResult,pairError,tourResult,tourError,scopedResult,ping] = output
+const [early,init,list,billing,diff,sign,bad,missing,unknown,malformed,oversize,pairResult,pairError,tourResult,tourError,scopedResult,timedResult,ping] = output
 assert.equal(early.error.code,-32002)
 assert.equal(init.result.protocolVersion,'2025-11-25')
 assert.deepEqual(list.result.tools.map(t=>t.name).sort(),['csvdiff','pilotzero','plandiff','signofflink'])
@@ -128,6 +136,7 @@ const pilot = list.result.tools.find(t=>t.name==='pilotzero')
 assert.deepEqual(pilot.inputSchema.required,['flow'])
 assert.equal(pilot.annotations.readOnlyHint,true)
 assert.deepEqual(tourResult.result.structuredContent,result)
+assert.deepEqual(timedResult.result.structuredContent,timing)
 assert.equal(tourError.result.isError,true)
 const schema = list.result.tools.find(t=>t.name==='csvdiff').inputSchema
 assert.deepEqual(schema.required,['before','after','key'])

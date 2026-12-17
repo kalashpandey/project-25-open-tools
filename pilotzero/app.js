@@ -15,6 +15,7 @@ function notice(text) {
 function select(n) {
   index = n
   el('name').value = flow.name
+  el('wait').value = String(flow.steps[index].waitSeconds ?? 0)
   for (const key of ['target','title','body']) el(key).value = flow.steps[index][key]
   notice('')
   draw()
@@ -31,6 +32,12 @@ function draw() {
     num.textContent = i+1
     txt.textContent = step.title || 'Untitled step'
     btn.append(num,txt)
+    if (step.waitSeconds) {
+      const badge = document.createElement('small')
+      badge.textContent = step.waitSeconds+'s'
+      badge.title = 'Maximum wait for target'
+      btn.append(badge)
+    }
     btn.setAttribute('aria-pressed',String(index===i))
     btn.onclick = ()=>{select(i);el('steps').children[i].focus()}
     el('steps').append(btn)
@@ -65,6 +72,13 @@ for (const key of ['target','title','body','name']) el(key).oninput = e=>{
 for (const btn of document.querySelectorAll('[data-id]')) btn.onclick = ()=>{
   el('target').value = btn.dataset.id
   el('target').oninput({target:el('target')})
+}
+el('wait').onchange = ()=>{
+  const seconds = Number(el('wait').value)
+  if (seconds) flow.steps[index].waitSeconds = seconds
+  else delete flow.steps[index].waitSeconds
+  notice('')
+  draw()
 }
 el('add').onclick = ()=>{
   flow.steps.push({target:'create',title:'New step',body:'Describe the next action.'})

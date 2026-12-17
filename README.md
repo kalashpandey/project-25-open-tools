@@ -28,7 +28,7 @@ node test.mjs
 node csvdiff.test.mjs
 ```
 
-Expect one changed, one added and one removed record, then one conflict and one match, then a waiting review. The PilotZero example reports three steps and two distinct targets. The tools summarize discrepancies. They cannot infer intent, take payments, sign documents or change access.
+Expect one changed, one added and one removed record, then one conflict and one match, then a waiting review. The PilotZero example reports three steps, two distinct targets and one configured wait of three seconds. Set Wait for target for late-loading content. Omit waitSeconds for an immediate check. The tools summarize discrepancies. They cannot infer intent, take payments, sign documents or change access.
 
 ## Connect an agent
 

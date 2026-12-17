@@ -16,7 +16,13 @@ const definitions = {
     fields: {flow:'A PilotZero tour serialized as a JSON string'},
     run({flow}) {
       const {steps} = globalThis.PilotValidate(JSON.parse(flow))
-      return {steps:steps.length, targets:new Set(steps.map(step=>step.target)).size}
+      const timed = steps.filter(step=>step.waitSeconds)
+      const result = {steps:steps.length, targets:new Set(steps.map(step=>step.target)).size}
+      if (timed.length) {
+        result.timedSteps = timed.length
+        result.maxWaitSeconds = Math.max(...timed.map(step=>step.waitSeconds))
+      }
+      return result
     }
   },
   plandiff: {
