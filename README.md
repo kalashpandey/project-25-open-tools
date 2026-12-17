@@ -2,12 +2,14 @@
 
 Run four read-only checks on local exports. Start with the synthetic examples. No package installation, cloud account or API key required.
 
-| Workflow | What you get | Agent instructions |
+| Standalone repository | What you get | Agent instructions |
 |---|---|---|
-| CSV Compare | Added, removed and changed rows, duplicate keys and uncertain matches | [csvdiff](skills/p25-csvdiff/SKILL.md) |
-| PlanDiff | Counts of discrepancies between billing and app access | [plandiff](skills/p25-plandiff/SKILL.md) |
-| SignOffLink | Current review stage, reply count and consistency check | [signofflink](skills/p25-signofflink/SKILL.md) |
-| PilotZero | Product tour validation with step and distinct target counts | [pilotzero](skills/p25-pilotzero/SKILL.md) |
+| [CSV Compare](https://github.com/kalashpandey/csv-compare) | Added, removed and changed rows, duplicate keys and uncertain matches | [csvdiff](skills/p25-csvdiff/SKILL.md) |
+| [PlanDiff](https://github.com/kalashpandey/plandiff) | Counts of discrepancies between billing and app access | [plandiff](skills/p25-plandiff/SKILL.md) |
+| [SignOffLink](https://github.com/kalashpandey/signofflink) | Current review stage, reply count and consistency check | [signofflink](skills/p25-signofflink/SKILL.md) |
+| [PilotZero](https://github.com/kalashpandey/pilotzero) | Product tour validation with step and distinct target counts | [pilotzero](skills/p25-pilotzero/SKILL.md) |
+
+Each linked repository runs independently. CSV Compare and PilotZero include their browser apps. PlanDiff and SignOffLink include local checks for exports from the linked demos. Use this combined package when you want all four tools in one MCP server.
 
 ## Try it
 
