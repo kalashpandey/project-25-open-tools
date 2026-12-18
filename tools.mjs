@@ -1,6 +1,7 @@
 import {reconcile} from './engines/plandiff.mjs'
 import './engines/signofflink.js'
 import './engines/pilotzero.js'
+import './engines/demozero.js'
 import {compare} from './engines/csvdiff.mjs'
 
 export const limit = 2 * 1024 * 1024
@@ -11,6 +12,14 @@ export function decode(bytes) {
 }
 
 const definitions = {
+  demozero: {
+    description: 'Validate an image-free DemoZero manifest. Return step and declared mask counts only. Review visible pixels separately.',
+    fields: {manifest:'An image-free DemoZero manifest serialized as a JSON string'},
+    run({manifest}) {
+      const {steps} = globalThis.DemoValidate(JSON.parse(manifest))
+      return {steps:steps.length, masks:steps.reduce((sum,step)=>sum+step.masks,0)}
+    }
+  },
   pilotzero: {
     description: 'Validate a PilotZero tour locally. Return step and distinct target counts only.',
     fields: {flow:'A PilotZero tour serialized as a JSON string'},
@@ -76,7 +85,7 @@ export const record = value => value !== null && typeof value==='object' && !Arr
 
 export async function invoke(name,args) {
   const tool = tools.find(t=>t.name===name)
-  if (!tool) throw new Error('Unknown tool. Choose plandiff, signofflink, csvdiff or pilotzero.')
+  if (!tool) throw new Error('Unknown tool. Choose plandiff, signofflink, csvdiff, pilotzero or demozero.')
   const {required,properties} = tool.inputSchema
   if (!record(args) || required.some(k=>!Object.hasOwn(args,k)) ||
     Object.entries(args).some(([k,v])=>{
@@ -92,6 +101,7 @@ export async function invoke(name,args) {
   try { return await definitions[name].run(args) }
   catch {
     throw new Error({
+      demozero:'Check the image-free manifest format, step fields, percentage coordinates and mask counts. See API.md.',
       pilotzero:'Check the tour JSON, its name and 1–12 steps with target, title and body. See API.md.',
       plandiff:'Check CSV headers, customer IDs, amounts and row widths. See API.md.',
       signofflink:'Review failed consistency checks. Use an original SignOffLink JSON export.',

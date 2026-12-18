@@ -38,16 +38,25 @@ Check the sample PilotZero tour with `node cli.mjs pilotzero < examples/pilotzer
 node -e "process.stdout.write(JSON.stringify({flow:require('node:fs').readFileSync(0,'utf8')}))" < tour.json | node cli.mjs pilotzero
 ```
 
+Check the wrapped DemoZero example with `node cli.mjs demozero < examples/demozero.json`. For a raw image-free manifest containing only name and steps, wrap it once as shown below. Never send screenshots or the walkthrough HTML to the validator.
+
+```sh
+node -e "process.stdout.write(JSON.stringify({manifest:require('node:fs').readFileSync(0,'utf8')}))" < manifest.json | node cli.mjs demozero
+```
+
 ## Inputs and results
 
 All arguments must be nonempty strings. Send only the named fields. Maximum size is 512 KiB per field and 2 MiB per serialized CLI input or MCP request line, including JSON escaping. CSV inputs are comma-separated, with a header. Quote fields containing commas or line breaks and double embedded quotes.
 
 | Tool | Required fields | Result |
 |---|---|---|
+| `demozero` | `manifest` | Step and total declared mask counts, e.g. `{"steps":2,"masks":3}` |
 | `pilotzero` | `flow` | Counts of steps and distinct targets, e.g. `{"steps":3,"targets":2}` |
 | `plandiff` | `billing`, `access` | Unique customer total, counts of match, review and conflict, and reason counts |
 | `csvdiff` | `before`, `after`, `key` | Complete counts, up to 50 event references and a truncation flag |
 | `signofflink` | `snapshot` | Latest review state, version number, stage count and number of replies on this version |
+
+**DemoZero.** Serialize an object with only `name` (1–60 characters) and `steps` (1–12 objects). Each step requires exactly `title` (1–64 characters), `body` (1–240 characters), `x` and `y` (numeric percentages from 0 to 100 inclusive) and `masks` (an integer from 0 to 50 inclusive). Use single-line plain text without control characters or bidirectional formatting controls. Lengths count Unicode code points after trimming. A valid manifest cannot establish whether sensitive pixels are covered. Review every exported image locally before sharing.
 
 **PilotZero.** Serialize a tour containing only `name` (1–60 characters) and `steps` (an array of 1–12 objects). Each step requires `target`, `title` (1–64 characters) and `body` (1–240 characters). A step may also include `waitSeconds` as an integer from 0 to 10. Zero and omission check immediately. When any wait is positive, the result also reports `timedSteps` and `maxWaitSeconds` (largest per-step budget). Use single-line text strings without control characters or bidirectional formatting controls. Lengths count Unicode code points after trimming. A target is a case-sensitive ID of 1–48 characters beginning with an ASCII letter, followed by ASCII letters, digits, underscores or hyphens. Omit the leading hash. Repeated targets count once. Validation cannot establish whether the page contains those IDs or whether the tour works in a browser.
 
@@ -88,4 +97,4 @@ The client sends newline-delimited JSON-RPC 2.0 over stdio. Initialize, send not
 
 ## Data handling
 
-The four tools process supplied text in memory. They provide no user-controlled file access, shell execution, network service, account modifications or telemetry. Tool results omit CSV values, header names, copy, comments and participant names. A client or remote model may still log or transmit the inputs and results. Prefer a local shell and redirected stdin for private data. Use synthetic examples for agent testing, minimize real inputs and keep credentials out of all files.
+The five tools process supplied text in memory. They provide no user-controlled file access, shell execution, network service, account modifications or telemetry. Tool results omit CSV values, header names, copy, comments and participant names. A client or remote model may still log or transmit the inputs and results. Prefer a local shell and redirected stdin for private data. Use synthetic examples for agent testing, minimize real inputs and keep credentials out of all files.

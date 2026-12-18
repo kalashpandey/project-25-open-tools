@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
+<meta name="description" content="Make a clickable product demo from screenshots. Mask private details by hand and export a standalone HTML walkthrough that works offline."><title>DemoZero · Screenshot demo studio</title>
+<link rel="icon" href="mark.svg"><link rel="stylesheet" href="main.css">
+<script defer src="sample.js"></script><script defer src="validate.js"></script><script defer src="player.js"></script><script defer src="app.js"></script></head>
+<body>
+<header><div class="brand"><img src="mark.svg" width="36" height="36" alt="">DemoZero</div>
+<div class="group"><button id="new">New demo</button><button id="open">Open JSON</button><button id="save">Save JSON</button></div>
+<div class="group right"><button id="preview" class="line"><svg viewBox="0 0 24 24"><path d="m7 4 13 8-13 8Z"/></svg>Preview</button>
+<button class="blue" id="export"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Export HTML</button></div></header>
+<main>
+<div class="namebar"><div><label for="name" class="kicker">DEMO STUDIO</label>
+<div class="name"><input id="name" aria-label="Demo name" spellcheck="false" maxlength="120"><label for="name" title="Edit name"><svg viewBox="0 0 24 24"><path d="m4 16 13-13 4 4-13 13-5 1ZM14 6l4 4"/></svg></label></div></div>
+<div class="local"><i></i>Local only · Save before leaving <button id="help">How it works</button></div></div>
+<div id="notice" role="status" hidden></div>
+<div class="layout">
+<section class="steps"><div class="row"><h2>Storyboard</h2><span id="count"></span></div>
+<div id="list"></div>
+<button class="add" id="add">＋ Add screens</button>
+<p class="fine">PNG or JPEG · Up to 12 screens</p></section>
+<section class="art"><div class="bar"><div class="tools"><button id="point" aria-pressed="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>Hotspot</button><button id="mask" aria-pressed="false"><svg viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="5" rx="3"/><path d="m6 15 4-6m0 6 4-6m0 6 4-6"/></svg>Redact</button></div>
+<button id="replace">Replace image</button></div>
+<div class="surface"><div id="stage" tabindex="0" role="group" aria-label="Screenshot. Use arrow keys to move the hotspot, Enter to set a redaction corner." aria-describedby="hint">
+<img draggable="false" id="shot" alt="Current screenshot"><span class="pin" id="pin"></span><div id="box" hidden></div><span id="cursor" hidden>+</span></div></div>
+<div class="foot"><span id="hint">Click the screen to place a hotspot. Arrow keys move it.</span><span id="dims"></span></div>
+<div id="applyBar" hidden><b>Mask the marked area permanently?</b><button id="cancel">Cancel</button><button class="dark" id="apply">Apply mask</button></div></section>
+<section class="inspector"><div class="row"><h2 id="number">Step 1</h2><div class="group"><button id="up" title="Move earlier" aria-label="Move earlier">↑</button><button id="down" title="Move later" aria-label="Move later">↓</button><button id="delete" aria-label="Remove screen" title="Remove screen"><svg viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3m3 0-1 15H7L6 6m4 4v7m4-7v7"/></svg></button></div></div>
+<label for="title">Step title</label><input id="title" maxlength="128">
+<label for="body">Caption <span id="length"></span></label><textarea id="body" rows="5" maxlength="480"></textarea>
+<div class="summary"><div class="row"><span>Hotspot position</span><b id="coords"></b></div>
+<div class="row"><span>Masks applied</span><b id="masks"></b></div></div>
+<p class="fine">Masks permanently cover pixels in both downloads. Check every image and caption for private details.</p>
+<button class="line" id="manifest">Save text manifest</button></section></div>
+</main>
+<input id="imageFile" type="file" accept="image/png,image/jpeg" multiple hidden><input id="projectFile" type="file" accept=".json" hidden>
+<dialog id="viewer"><div class="row"><strong id="viewName"></strong><button id="exit" aria-label="Exit preview">✕</button></div><div class="frame"><img id="viewShot" alt="Demo screen"><button class="pin" id="viewPin" aria-label="Continue"></button></div>
+<h2 id="viewTitle"></h2><p id="viewBody"></p><div class="row"><button id="prev">← Back</button><span id="progress"></span><button class="blue" id="next">Next →</button></div></dialog>
+<dialog id="guide"><div class="row"><h2>Build a click-through demo</h2><button id="close" aria-label="Close guide">✕</button></div>
+<p>Choose New demo to replace this example with your screenshots. Each click advances one screen. Position the blue dot with a click or arrow keys. Edit the step title and caption.</p>
+<p>To cover private details, select Redact. Drag a rectangle or use arrows and Enter to set two corners. Apply each mask. The editor immediately replaces those pixels in memory. Your source files stay untouched.</p>
+<p>Save JSON to edit later. Export HTML for an offline player. Both contain all visible screenshots and captions. The text manifest includes copy and coordinates without images. Review it before sending anything to an agent.</p>
+<p>Images stay in your browser. Reloading clears your project. Maximum 4 MiB and 6 megapixels per input. Encoded project limit 24 MiB. Free MIT toolkit. No checkout.</p><p id="usage"></p></dialog>
+</body></html>

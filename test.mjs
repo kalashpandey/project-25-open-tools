@@ -2,6 +2,7 @@ import {spawnSync} from 'node:child_process'
 import assert from 'node:assert/strict'
 import './engines/signofflink.js'
 import './engines/pilotzero.js'
+import './engines/demozero.js'
 
 function run(script, args, input, status=0) {
   const r = spawnSync(process.execPath,[script,...args],{cwd:new URL('.',import.meta.url),input,timeout:15000,encoding:'utf8'})
@@ -14,6 +15,32 @@ function run(script, args, input, status=0) {
 }
 
 const cli = (name,args,status)=>JSON.parse(run('cli.mjs',[name],JSON.stringify(args),status))
+const slide = {title:' SENSITIVE ',body:' example-secret ',x:0,y:100,masks:0}
+const demo = {name:' never-repeat ',steps:[slide,{...slide,x:88.75,y:0,masks:50}]}
+const demoArgs = {manifest:JSON.stringify(demo)}
+const demoClean = DemoValidate(demo)
+assert.equal(demoClean.name,'never-repeat')
+assert.deepEqual(demoClean.steps[0],{title:'SENSITIVE',body:'example-secret',x:0,y:100,masks:0})
+demoClean.steps[0].body='changed'
+assert.equal(JSON.stringify(demo),demoArgs.manifest)
+const demoResult = cli('demozero',demoArgs)
+assert.deepEqual(demoResult,{steps:2,masks:50})
+const fullDemo = {name:'🌎'.repeat(60),steps:Array(12).fill({...slide,title:'🎵'.repeat(64),body:'🌎'.repeat(240),masks:50})}
+assert.deepEqual(cli('demozero',{manifest:JSON.stringify(fullDemo)}),{steps:12,masks:600})
+for (const invalid of [null,'',[],{}, {...demo,name:'  '}, {...demo,name:'🌎'.repeat(61)}, {...demo,steps:[]},
+  {...demo,steps:Array(13).fill(slide)}, {...demo,steps:Array(2)}, {...demo,image:'SENSITIVE'},
+  {...demo,['__proto__']:{}}]) assert.throws(()=>DemoValidate(invalid))
+for (const invalid of [null,{}, {...slide,title:' '}, {...slide,title:'🌎'.repeat(65)}, {...slide,body:0},
+  {...slide,body:' '}, {...slide,body:'a'.repeat(241)}, {...slide,body:'a\0b'}, {...slide,title:'x\u202ey'},
+  {...slide,title:'x\ny'}, {...slide,body:'\ud800'}, {...slide,image:'SENSITIVE'},
+  ...[NaN,Infinity,-Infinity,-0.01,100.01,'1',null,true,{},[]].flatMap(n=>[{...slide,x:n},{...slide,y:n}]),
+  ...[NaN,Infinity,-1,51,1.1,true,'1',null].map(masks=>({...slide,masks}))]){
+  assert.throws(()=>DemoValidate({...demo,steps:[invalid]}),/Step 1/)
+}
+const demoImage = {manifest:JSON.stringify({...demo,steps:[{...slide,image:'SENSITIVE'}]})}
+for (const invalid of [{manifest:'SENSITIVE'},{manifest:demo},demoImage,{...demoArgs,image:'SENSITIVE'}]){
+  assert.ok(cli('demozero',invalid,1).error)
+}
 const step = {target:' next_1-A ',title:' SENSITIVE ',body:' example-secret '}
 const tour = {name:' never-repeat ',steps:[step,{...step,target:'next_1-A'},{...step,target:'Next_1-A'}]}
 const flow = {flow:JSON.stringify(tour)}
@@ -123,15 +150,23 @@ const session=[
   rpc('tools/call',12,{name:'pilotzero',arguments:{flow:'SENSITIVE'}}),
   rpc('tools/call',13,{name:'csvdiff',arguments:volatile}),
   rpc('tools/call',14,{name:'pilotzero',arguments:timed}),
+  rpc('tools/call',15,{name:'demozero',arguments:demoArgs}),
+  rpc('tools/call',16,{name:'demozero',arguments:demoImage}),
   rpc('ping','still-alive')
 ]
 const output = run('server.mjs',[],session.join('\r\n')+'\n').trim().split('\n').map(JSON.parse)
 assert.equal(output.length,session.length-1)
-const [early,init,list,billing,diff,sign,bad,missing,unknown,malformed,oversize,pairResult,pairError,tourResult,tourError,scopedResult,timedResult,ping] = output
+const [early,init,list,billing,diff,sign,bad,missing,unknown,malformed,oversize,pairResult,pairError,tourResult,tourError,scopedResult,timedResult,demoOk,demoBad,ping] = output
 assert.equal(early.error.code,-32002)
 assert.equal(init.result.protocolVersion,'2025-11-25')
-assert.deepEqual(list.result.tools.map(t=>t.name).sort(),['csvdiff','pilotzero','plandiff','signofflink'])
+assert.deepEqual(list.result.tools.map(t=>t.name).sort(),['csvdiff','demozero','pilotzero','plandiff','signofflink'])
 assert.equal(init.result.serverInfo.version,'1.2.0')
+const demoTool = list.result.tools.find(t=>t.name==='demozero')
+assert.deepEqual(demoTool.inputSchema.required,['manifest'])
+assert.equal(demoTool.inputSchema.additionalProperties,false)
+assert.equal(demoTool.annotations.readOnlyHint,true)
+assert.deepEqual(demoOk.result.structuredContent,demoResult)
+assert.equal(demoBad.result.isError,true)
 const pilot = list.result.tools.find(t=>t.name==='pilotzero')
 assert.deepEqual(pilot.inputSchema.required,['flow'])
 assert.equal(pilot.annotations.readOnlyHint,true)
@@ -155,4 +190,4 @@ assert.equal(unknown.error.code,-32601)
 assert.equal(malformed.error.code,-32700)
 assert.equal(oversize.error.code,-32600)
 assert.deepEqual(ping,{jsonrpc:'2.0',id:'still-alive',result:{}})
-console.log('PASS four CLI and MCP tools, tour validation, paired CSV keys, review receipts, redaction, size limits, malformed inputs and protocol recovery')
+console.log('PASS five CLI and MCP tools, image-free demo validation, tour validation, paired CSV keys, review receipts, redaction, size limits, malformed inputs and protocol recovery')

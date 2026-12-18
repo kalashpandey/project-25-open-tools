@@ -1,15 +1,16 @@
 # Project 25 • Open Tools
 
-Run four read-only checks on local exports. Start with the synthetic examples. No package installation, cloud account or API key required.
+Run five read-only checks on local exports. Start with the synthetic examples. No package installation, cloud account or API key required.
 
-| Standalone repository | What you get | Agent instructions |
+| Workflow | What you get | Agent instructions |
 |---|---|---|
 | [CSV Compare](https://github.com/kalashpandey/csv-compare) | Added, removed and changed rows, duplicate keys and uncertain matches | [csvdiff](skills/p25-csvdiff/SKILL.md) |
 | [PlanDiff](https://github.com/kalashpandey/plandiff) | Counts of discrepancies between billing and app access | [plandiff](skills/p25-plandiff/SKILL.md) |
 | [SignOffLink](https://github.com/kalashpandey/signofflink) | Current review stage, reply count and consistency check | [signofflink](skills/p25-signofflink/SKILL.md) |
 | [PilotZero](https://github.com/kalashpandey/pilotzero) | Product tour validation with step and distinct target counts | [pilotzero](skills/p25-pilotzero/SKILL.md) |
+| [DemoZero](demozero/README.md) | Validate an image-free walkthrough and count its steps and declared masks | [demozero](skills/p25-demozero/SKILL.md) |
 
-Each linked repository runs independently. CSV Compare and PilotZero include their browser apps. PlanDiff and SignOffLink include local checks for exports from the linked demos. Use this combined package when you want all four tools in one MCP server.
+DemoZero is included in this combined package. Each linked repository runs independently. CSV Compare and PilotZero include their browser apps. PlanDiff and SignOffLink include local checks for exports from the linked demos. Use this combined package when you want all five tools in one MCP server.
 
 ## Try it
 
@@ -24,17 +25,20 @@ node cli.mjs csvdiff < examples/csvdiff.json
 node cli.mjs plandiff < examples/plandiff.json
 node cli.mjs signofflink < examples/signofflink.json
 node cli.mjs pilotzero < examples/pilotzero.json
+node cli.mjs demozero < examples/demozero.json
 node test.mjs
 node csvdiff.test.mjs
 ```
 
-Expect one changed, one added and one removed record, then one conflict and one match, then a waiting review. The PilotZero example reports three steps, two distinct targets and one configured wait of three seconds. Set Wait for target for late-loading content. Omit waitSeconds for an immediate check. The tools summarize discrepancies. They cannot infer intent, take payments, sign documents or change access.
+Expect one changed, one added and one removed record, then one conflict and one match, then a waiting review. The PilotZero example reports three steps, two distinct targets and one configured wait of three seconds. Set Wait for target for late-loading content. Omit waitSeconds for an immediate check. The DemoZero example reports two steps and three declared masks. Inspect every exported screenshot yourself before sharing. The validator cannot assess redaction.
+
+The tools summarize discrepancies. They cannot infer intent, take payments, sign documents or change access.
 
 ## Connect an agent
 
 [API and configuration](API.md) lists the exact JSON inputs. Use the CLI directly, or start server.mjs as a local stdio MCP server. Start with synthetic inputs. A remote agent may retain tool arguments even when the server runs locally.
 
-* **Codex** — point the project MCP configuration to the absolute server path using the TOML example. For project skills, place the four p25 folders from skills under .agents/skills.
+* **Codex** — point the project MCP configuration to the absolute server path using the TOML example. For project skills, place the five p25 folders from skills under .agents/skills.
 * **Claude Code** — use the mcpServers example in a reviewed project .mcp.json and the individual skill folders under .claude/skills.
 * **Cursor** — adapt the JSON example in .cursor/mcp.json. The same skill files can be used as workspace instructions or through supported agent skills.
 * **OpenClaw** — expose the individual SKILL.md folders in workspace skills and use the CLI with the repository root set. Use stdio only with a compatible bridge.
