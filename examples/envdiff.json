@@ -1,0 +1,4 @@
+{
+  "before": "# Fictional .env.example\nAPP_URL=https://app.example.com\nPORT=3000\nPAYMENT_KEY=sk_test_example000\nWEBHOOK_SECRET=your_webhook_secret_here\nDB_HOST=db.example.internal\nFEATURE_FLAG=true\n",
+  "after": "# Fictional .env.production\nAPP_URL=http://localhost:3000\nPORT=8080\nPAYMENT_KEY=sk_live_example999\nWEBHOOK_SECRET=your_webhook_secret_here\nFEATURE_FLAG=\"true \"\nEXTRA_CACHE_URL=redis://cache.example.internal\n"
+}

@@ -107,6 +107,25 @@ const many = Array.from({length:56},(_,i)=>'k'+i+',20').join('\n')
 const more = cli('csvdiff',{...csv,after:'sku,price\n'+many})
 assert.equal(more.events.length,50)
 assert.equal(more.truncated,true)
+const envArgs = {
+  before:'# ref\nAPP_URL=https://app.example.com\nPORT=3000\nPAYMENT_KEY=sk_test_SENSITIVE\nWEBHOOK_SECRET=your_webhook_here\nMISSING_ONLY=example-secret',
+  after:'# target\nAPP_URL=http://localhost:3000\nPORT=8080\nPAYMENT_KEY=sk_live_never-repeat\nWEBHOOK_SECRET=your_webhook_here\nEXTRA_ONLY=example-secret'
+}
+const envResult = cli('envdiff', envArgs)
+assert.equal(envResult.counts.missing,1)
+assert.equal(envResult.counts.extra,1)
+assert.equal(envResult.counts.modeMismatch,2)
+assert.equal(envResult.counts.placeholderAfter,1)
+assert.doesNotMatch(JSON.stringify(envResult),/MISSING_ONLY|PAYMENT_KEY|WEBHOOK_SECRET|EXTRA_ONLY|SENSITIVE|never-repeat|example-secret/)
+const envScoped = cli('envdiff',{...envArgs,ignoreKeys:'["PORT"]'})
+assert.equal(envScoped.ignoredKeyCount,1)
+assert.equal(envScoped.counts.ignored,1)
+for (const badIgnore of ['["1BAD"]','["PORT","PORT"]','null','{}','[',true,['PORT']]){
+  cli('envdiff',{...envArgs,ignoreKeys:badIgnore},1)
+}
+for (const badEnv of [{...envArgs,before:'NO_EQUALS_SENSITIVE'},{...envArgs,after:'K="unclosed'},{...envArgs,extra:'SENSITIVE'}]){
+  assert.ok(cli('envdiff',badEnv,1).error)
+}
 for (const [name,args] of [
   ['plandiff',{...plan,access:'never-repeat'}],
   ['signofflink',{snapshot:approved.snapshot.replace('example-secret','altered')}],
@@ -152,15 +171,23 @@ const session=[
   rpc('tools/call',14,{name:'pilotzero',arguments:timed}),
   rpc('tools/call',15,{name:'demozero',arguments:demoArgs}),
   rpc('tools/call',16,{name:'demozero',arguments:demoImage}),
+  rpc('tools/call',17,{name:'envdiff',arguments:envArgs}),
+  rpc('tools/call',18,{name:'envdiff',arguments:{...envArgs,before:'BROKEN_SENSITIVE'}}),
   rpc('ping','still-alive')
 ]
 const output = run('server.mjs',[],session.join('\r\n')+'\n').trim().split('\n').map(JSON.parse)
 assert.equal(output.length,session.length-1)
-const [early,init,list,billing,diff,sign,bad,missing,unknown,malformed,oversize,pairResult,pairError,tourResult,tourError,scopedResult,timedResult,demoOk,demoBad,ping] = output
+const [early,init,list,billing,diff,sign,bad,missing,unknown,malformed,oversize,pairResult,pairError,tourResult,tourError,scopedResult,timedResult,demoOk,demoBad,envOk,envBad,ping] = output
 assert.equal(early.error.code,-32002)
 assert.equal(init.result.protocolVersion,'2025-11-25')
-assert.deepEqual(list.result.tools.map(t=>t.name).sort(),['csvdiff','demozero','pilotzero','plandiff','signofflink'])
-assert.equal(init.result.serverInfo.version,'1.2.0')
+assert.deepEqual(list.result.tools.map(t=>t.name).sort(),['csvdiff','demozero','envdiff','pilotzero','plandiff','signofflink'])
+assert.equal(init.result.serverInfo.version,'1.3.0')
+const envTool = list.result.tools.find(t=>t.name==='envdiff')
+assert.deepEqual(envTool.inputSchema.required,['before','after'])
+assert.equal(envTool.inputSchema.additionalProperties,false)
+assert.equal(envTool.annotations.readOnlyHint,true)
+assert.deepEqual(envOk.result.structuredContent,envResult)
+assert.equal(envBad.result.isError,true)
 const demoTool = list.result.tools.find(t=>t.name==='demozero')
 assert.deepEqual(demoTool.inputSchema.required,['manifest'])
 assert.equal(demoTool.inputSchema.additionalProperties,false)
@@ -190,4 +217,4 @@ assert.equal(unknown.error.code,-32601)
 assert.equal(malformed.error.code,-32700)
 assert.equal(oversize.error.code,-32600)
 assert.deepEqual(ping,{jsonrpc:'2.0',id:'still-alive',result:{}})
-console.log('PASS five CLI and MCP tools, image-free demo validation, tour validation, paired CSV keys, review receipts, redaction, size limits, malformed inputs and protocol recovery')
+console.log('PASS six CLI and MCP tools, env drift validation, image-free demo validation, tour validation, paired CSV keys, review receipts, redaction, size limits, malformed inputs and protocol recovery')

@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<title>EnvDiff · Compare .env files without exposing secrets</title>
+<meta name="description" content="Find missing, extra, duplicate, placeholder, and mode-mismatched environment variables locally. Secret values never leave memory.">
+<link rel="icon" href="mark.svg">
+<link rel="stylesheet" href="main.css">
+</head>
+<body>
+<header>
+  <div class="wrap bar">
+    <div class="brand">
+      <img src="mark.svg" width="32" height="32" alt="">
+      <span>EnvDiff</span>
+    </div>
+    <span class="badge">Local only · Values never shown</span>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="intro">
+    <div>
+      <h1>Catch .env drift before deploy.</h1>
+      <p>Compare reference and target dotenv snapshots in your browser. Spot missing keys, duplicates, placeholders, and test-vs-live mismatches without echoing a single secret value.</p>
+    </div>
+  </section>
+
+  <div class="toolbar">
+    <span id="sampleLabel" class="muted">Fictional example loaded</span>
+    <div class="btn-row">
+      <button id="loadExample" type="button">Load example</button>
+      <button id="swapBtn" type="button">Swap sides</button>
+      <button id="clearBtn" type="button">Clear</button>
+    </div>
+  </div>
+
+  <div class="editors">
+    <div class="editor">
+      <div class="edithead">
+        <label for="beforeInput">Reference <small>(e.g. .env.example or staging)</small></label>
+        <button id="beforeOpen" type="button" aria-label="Open reference env file">Open file</button>
+        <input hidden id="beforeFile" type="file" accept=".env,.txt,text/plain">
+      </div>
+      <textarea id="beforeInput" translate="no" autocomplete="off" spellcheck="false" wrap="off" placeholder="KEY=value"></textarea>
+    </div>
+
+    <div class="editor">
+      <div class="edithead">
+        <label for="afterInput">Target <small>(e.g. .env.production)</small></label>
+        <button id="afterOpen" type="button" aria-label="Open target env file">Open file</button>
+        <input hidden id="afterFile" type="file" accept=".env,.txt,text/plain">
+      </div>
+      <textarea id="afterInput" translate="no" autocomplete="off" spellcheck="false" wrap="off" placeholder="KEY=value"></textarea>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button id="compareBtn" class="primary" type="button">Check drift →</button>
+    <p id="error" role="alert"></p>
+  </div>
+
+  <details id="ignorePanel">
+    <summary>Skip keys <span id="skipSummary">All keys checked</span></summary>
+    <p class="hint">Select environment-specific keys (for example <code>PORT</code>) to count separately without crowding real issues. Editing either input clears your selection.</p>
+    <div id="ignoreList" role="group" aria-label="Keys to skip"></div>
+    <button id="restoreBtn" type="button" hidden>Check all keys</button>
+  </details>
+
+  <details>
+    <summary>Privacy &amp; supported syntax</summary>
+    <p class="hint">Supports UTF-8 files up to 512 KiB (5,000 entries, 16,384 chars/value), optional <code>export </code> prefix, <code>#</code> comments, inline comments, and single-, double-, or backtick-quoted multiline values. Blank lines and comments keep physical line numbers intact.</p>
+    <p class="hint">Values are compared strictly in memory and are <strong>never</strong> rendered, logged, hashed, or exported. The downloaded JSON summary omits both values and key names so it is safe to review or attach to an internal ticket. Clear inputs before sharing your screen.</p>
+  </details>
+
+  <section id="results" hidden tabindex="-1" aria-labelledby="resultsTitle">
+    <div class="report-head">
+      <div>
+        <h2 id="resultsTitle">Drift report</h2>
+        <p id="totals" class="muted"></p>
+      </div>
+      <button id="downloadBtn" type="button">↓ Save redacted JSON</button>
+    </div>
+
+    <div id="hygieneBar" class="hygiene" hidden aria-label="Hygiene alerts"></div>
+    <div id="filterBar" class="filters" role="group" aria-label="Filter findings"></div>
+    <p id="limitNote" class="hint" hidden>Showing the first 200 prioritized events (63 KiB max). Counts cover all entries. Real drift and hygiene issues appear before skipped keys.</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Finding</th>
+            <th>Key</th>
+            <th>Ref line</th>
+            <th>Target line</th>
+            <th>Flags</th>
+          </tr>
+        </thead>
+        <tbody id="findingsBody"></tbody>
+      </table>
+      <p id="emptyState" class="empty" hidden></p>
+    </div>
+  </section>
+
+  <p id="liveStatus" class="sr-only" role="status"></p>
+</main>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
