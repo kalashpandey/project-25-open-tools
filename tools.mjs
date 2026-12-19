@@ -3,6 +3,7 @@ import './engines/signofflink.js'
 import './engines/pilotzero.js'
 import './engines/demozero.js'
 import {compare} from './engines/csvdiff.mjs'
+import {compareEnv} from './engines/envdiff.mjs'
 
 export const limit = 2 * 1024 * 1024
 const fieldLimit = 512 * 1024
@@ -67,6 +68,26 @@ const definitions = {
       return {counts, ...(ignoredColumnCount ? {ignoredColumnCount} : {}), events:events.slice(0,50).map(({kind,beforeRow,afterRow})=>({kind,beforeRow,afterRow})),
         truncated:Boolean(truncated || events.length>50)}
     }
+  },
+  envdiff: {
+    description: 'Compare two .env files for missing, extra, duplicate, placeholder, or mode-mismatched keys. Returns counts, line numbers, and flags without values or key names.',
+    fields: {before:'Reference .env text', after:'Target .env text'},
+    optional: {ignoreKeys:'JSON string containing an array of distinct valid key names to skip'},
+    run(args) {
+      const ignoreKeys = args.ignoreKeys === undefined ? [] : JSON.parse(args.ignoreKeys)
+      const {counts,events,truncated,ignoredKeyCount} = compareEnv({...args,ignoreKeys})
+      return {
+        counts,
+        ...(ignoredKeyCount ? {ignoredKeyCount} : {}),
+        events: events.slice(0,50).map(({kind,beforeLine,afterLine,flags})=>({
+          kind,
+          ...(beforeLine !== undefined ? {beforeLine} : {}),
+          ...(afterLine !== undefined ? {afterLine} : {}),
+          ...(flags ? {flags} : {})
+        })),
+        truncated:Boolean(truncated || events.length>50)
+      }
+    }
   }
 }
 
@@ -85,7 +106,7 @@ export const record = value => value !== null && typeof value==='object' && !Arr
 
 export async function invoke(name,args) {
   const tool = tools.find(t=>t.name===name)
-  if (!tool) throw new Error('Unknown tool. Choose plandiff, signofflink, csvdiff, pilotzero or demozero.')
+  if (!tool) throw new Error('Unknown tool. Choose plandiff, signofflink, csvdiff, pilotzero, demozero or envdiff.')
   const {required,properties} = tool.inputSchema
   if (!record(args) || required.some(k=>!Object.hasOwn(args,k)) ||
     Object.entries(args).some(([k,v])=>{
@@ -105,7 +126,8 @@ export async function invoke(name,args) {
       pilotzero:'Check the tour JSON, its name and 1–12 steps with target, title and body. See API.md.',
       plandiff:'Check CSV headers, customer IDs, amounts and row widths. See API.md.',
       signofflink:'Review failed consistency checks. Use an original SignOffLink JSON export.',
-      csvdiff:'Check that both files contain the selected distinct key columns. Check excluded columns, headers, row widths and size limits. See API.md.'
+      csvdiff:'Check that both files contain the selected distinct key columns. Check excluded columns, headers, row widths and size limits. See API.md.',
+      envdiff:'Check .env KEY=VALUE syntax, quote closure, key names, ignored keys and size limits. See API.md.'
     }[name])
   }
 }
