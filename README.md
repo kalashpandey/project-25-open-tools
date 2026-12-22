@@ -80,3 +80,7 @@ JSON
 ```
 
 Expect one changed row and one ignored row. Skipped-only differences are counted separately and placed after other findings. The redacted summary includes the number of excluded columns without identifying them.
+
+## Release Watch
+
+Search observed AI release announcements locally by provider, keyword and date. [Commands and coverage](release-watch/README.md).
