@@ -4,6 +4,7 @@ import './engines/pilotzero.js'
 import './engines/demozero.js'
 import {compare} from './engines/csvdiff.mjs'
 import {compareEnv} from './engines/envdiff.mjs'
+import {checkWebhooks} from './engines/webhookcheck.mjs'
 
 export const limit = 2 * 1024 * 1024
 const fieldLimit = 512 * 1024
@@ -88,6 +89,15 @@ const definitions = {
         truncated:Boolean(truncated || events.length>50)
       }
     }
+  },
+  webhookcheck: {
+    description: 'Audit exported webhook delivery logs (JSON array or NDJSON) for failures, duplicate successes, unresolved failures, missing fields, and slow responses. Returns counts and record indices without event IDs or payloads.',
+    fields: {logs:'JSON array or NDJSON string of webhook delivery records with event_id, status, and optional latency_ms'},
+    optional: {maxLatencyMs:'Latency threshold in milliseconds as a string (default 5000, range 1–300000)'},
+    run(args) {
+      const maxLatencyMs = args.maxLatencyMs === undefined ? undefined : Number(args.maxLatencyMs)
+      return checkWebhooks({logs:args.logs, ...(maxLatencyMs !== undefined ? {maxLatencyMs} : {})})
+    }
   }
 }
 
@@ -106,7 +116,7 @@ export const record = value => value !== null && typeof value==='object' && !Arr
 
 export async function invoke(name,args) {
   const tool = tools.find(t=>t.name===name)
-  if (!tool) throw new Error('Unknown tool. Choose plandiff, signofflink, csvdiff, pilotzero, demozero or envdiff.')
+  if (!tool) throw new Error('Unknown tool. Choose plandiff, signofflink, csvdiff, pilotzero, demozero, envdiff or webhookcheck.')
   const {required,properties} = tool.inputSchema
   if (!record(args) || required.some(k=>!Object.hasOwn(args,k)) ||
     Object.entries(args).some(([k,v])=>{
@@ -127,7 +137,8 @@ export async function invoke(name,args) {
       plandiff:'Check CSV headers, customer IDs, amounts and row widths. See API.md.',
       signofflink:'Review failed consistency checks. Use an original SignOffLink JSON export.',
       csvdiff:'Check that both files contain the selected distinct key columns. Check excluded columns, headers, row widths and size limits. See API.md.',
-      envdiff:'Check .env KEY=VALUE syntax, quote closure, key names, ignored keys and size limits. See API.md.'
+      envdiff:'Check .env KEY=VALUE syntax, quote closure, key names, ignored keys and size limits. See API.md.',
+      webhookcheck:'Check that logs is a valid JSON array or NDJSON of 1–5,000 records and optional maxLatencyMs is 1–300000. See API.md.'
     }[name])
   }
 }

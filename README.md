@@ -1,6 +1,6 @@
 # Project 25 • Open Tools
 
-Run six read-only checks on local exports. Start with the synthetic examples. No package installation, cloud account or API key required.
+Run seven read-only checks on local exports. Start with the synthetic examples. No package installation, cloud account or API key required.
 
 | Workflow | What you get | Agent instructions |
 |---|---|---|
@@ -10,6 +10,7 @@ Run six read-only checks on local exports. Start with the synthetic examples. No
 | [PilotZero](https://github.com/kalashpandey/pilotzero) | Product tour validation with step and distinct target counts | [pilotzero](skills/p25-pilotzero/SKILL.md) |
 | [DemoZero](demozero/README.md) | Validate an image-free walkthrough and count its steps and declared masks | [demozero](skills/p25-demozero/SKILL.md) |
 | [EnvDiff](envdiff/README.md) | Compare `.env` snapshots for missing, extra, duplicate, placeholder, and mode-mismatched keys without exposing values | [envdiff](skills/p25-envdiff/SKILL.md) |
+| WebhookCheck | Audit exported webhook delivery logs for failures, duplicate successes, unresolved failures, and slow responses without exposing event IDs or payloads | [webhookcheck](skills/p25-webhookcheck/SKILL.md) |
 
 DemoZero and EnvDiff are included in this combined package. Each linked repository runs independently. CSV Compare, PilotZero and EnvDiff include their browser apps. PlanDiff and SignOffLink include local checks for exports from the linked demos. Use this combined package when you want all six tools in one MCP server.
 
@@ -30,9 +31,11 @@ node cli.mjs signofflink < examples/signofflink.json
 node cli.mjs pilotzero < examples/pilotzero.json
 node cli.mjs demozero < examples/demozero.json
 node cli.mjs envdiff < examples/envdiff.json
+node cli.mjs webhookcheck < examples/webhookcheck.json
 node test.mjs
 node csvdiff.test.mjs
 node envdiff.test.mjs
+node webhookcheck.test.mjs
 ```
 
 Expect one changed, one added and one removed record, then one conflict and one match, then a waiting review. The PilotZero example reports three steps, two distinct targets and one configured wait of three seconds. Set Wait for target for late-loading content. Omit waitSeconds for an immediate check. The DemoZero example reports two steps and three declared masks. Inspect every exported screenshot yourself before sharing. The validator cannot assess redaction.
