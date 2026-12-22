@@ -1,0 +1,3 @@
+{
+  "logs": "[{\"event_id\":\"evt_001\",\"status\":200,\"latency_ms\":180},{\"event_id\":\"evt_002\",\"status\":500,\"latency_ms\":420},{\"event_id\":\"evt_002\",\"status\":200,\"latency_ms\":210},{\"event_id\":\"evt_003\",\"status\":502,\"latency_ms\":6200},{\"event_id\":\"evt_004\",\"status\":200,\"latency_ms\":90},{\"event_id\":\"evt_004\",\"status\":200,\"latency_ms\":95}]"
+}
