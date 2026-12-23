@@ -5,6 +5,7 @@ import './engines/demozero.js'
 import {compare} from './engines/csvdiff.mjs'
 import {compareEnv} from './engines/envdiff.mjs'
 import {checkWebhooks} from './engines/webhookcheck.mjs'
+import {checkHeaders} from './engines/headercheck.mjs'
 
 export const limit = 2 * 1024 * 1024
 const fieldLimit = 512 * 1024
@@ -98,6 +99,13 @@ const definitions = {
       const maxLatencyMs = args.maxLatencyMs === undefined ? undefined : Number(args.maxLatencyMs)
       return checkWebhooks({logs:args.logs, ...(maxLatencyMs !== undefined ? {maxLatencyMs} : {})})
     }
+  },
+  headercheck: {
+    description: 'Audit exported HTTP response headers (raw header text or JSON header map) for missing security headers, weak directives, CORS wildcards, leaky server headers, and insecure Set-Cookie flags without echoing values.',
+    fields: {headers:'Raw HTTP response header block or JSON object mapping header names to values'},
+    run(args) {
+      return checkHeaders({headers:args.headers})
+    }
   }
 }
 
@@ -116,7 +124,7 @@ export const record = value => value !== null && typeof value==='object' && !Arr
 
 export async function invoke(name,args) {
   const tool = tools.find(t=>t.name===name)
-  if (!tool) throw new Error('Unknown tool. Choose plandiff, signofflink, csvdiff, pilotzero, demozero, envdiff or webhookcheck.')
+  if (!tool) throw new Error('Unknown tool. Choose plandiff, signofflink, csvdiff, pilotzero, demozero, envdiff, webhookcheck or headercheck.')
   const {required,properties} = tool.inputSchema
   if (!record(args) || required.some(k=>!Object.hasOwn(args,k)) ||
     Object.entries(args).some(([k,v])=>{
@@ -138,7 +146,8 @@ export async function invoke(name,args) {
       signofflink:'Review failed consistency checks. Use an original SignOffLink JSON export.',
       csvdiff:'Check that both files contain the selected distinct key columns. Check excluded columns, headers, row widths and size limits. See API.md.',
       envdiff:'Check .env KEY=VALUE syntax, quote closure, key names, ignored keys and size limits. See API.md.',
-      webhookcheck:'Check that logs is a valid JSON array or NDJSON of 1–5,000 records and optional maxLatencyMs is 1–300000. See API.md.'
+      webhookcheck:'Check that logs is a valid JSON array or NDJSON of 1–5,000 records and optional maxLatencyMs is 1–300000. See API.md.',
+      headercheck:'Check that headers is valid raw HTTP header text or a JSON header object with 1–500 entries. See API.md.'
     }[name])
   }
 }
