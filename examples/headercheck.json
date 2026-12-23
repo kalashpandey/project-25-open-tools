@@ -1,0 +1,3 @@
+{
+  "headers": "HTTP/2 200\nContent-Type: text/html; charset=utf-8\nStrict-Transport-Security: max-age=3600\nContent-Security-Policy: default-src 'self' 'unsafe-inline'\nAccess-Control-Allow-Origin: *\nAccess-Control-Allow-Credentials: true\nX-Powered-By: ExampleServer/1.0\nSet-Cookie: session=demo_value; Path=/\n"
+}

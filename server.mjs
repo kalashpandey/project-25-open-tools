@@ -26,7 +26,7 @@ async function handle(message) {
     if (protocol) return failure(id,-32600,'Already initialized')
     if (typeof params.protocolVersion!=='string') return invalid()
     protocol = versions.includes(params.protocolVersion)?params.protocolVersion:versions[0]
-    return ok({protocolVersion:protocol,serverInfo:{name:'project-25-open-tools',version:'1.4.0'},capabilities:{tools:{}}})
+    return ok({protocolVersion:protocol,serverInfo:{name:'project-25-open-tools',version:'1.5.0'},capabilities:{tools:{}}})
   }
   if (!initialized) return failure(id,-32002,'Initialize the client first')
   if (method==='tools/list') return ok({tools})

@@ -120,6 +120,14 @@ assert.doesNotMatch(JSON.stringify(envResult),/MISSING_ONLY|PAYMENT_KEY|WEBHOOK_
 const envScoped = cli('envdiff',{...envArgs,ignoreKeys:'["PORT"]'})
 assert.equal(envScoped.ignoredKeyCount,1)
 assert.equal(envScoped.counts.ignored,1)
+const headerArgs = {
+  headers:'HTTP/2 200\nStrict-Transport-Security: max-age=600\nX-Powered-By: SENSITIVE\nSet-Cookie: sid=example-secret; Path=/'
+}
+const headerResult = cli('headercheck', headerArgs)
+assert.equal(headerResult.counts.headersParsed, 3)
+assert.equal(headerResult.counts.cookiesChecked, 1)
+assert.equal(headerResult.counts.leaky, 1)
+assert.doesNotMatch(JSON.stringify(headerResult),/SENSITIVE|example-secret|never-repeat/)
 for (const badIgnore of ['["1BAD"]','["PORT","PORT"]','null','{}','[',true,['PORT']]){
   cli('envdiff',{...envArgs,ignoreKeys:badIgnore},1)
 }
@@ -173,15 +181,23 @@ const session=[
   rpc('tools/call',16,{name:'demozero',arguments:demoImage}),
   rpc('tools/call',17,{name:'envdiff',arguments:envArgs}),
   rpc('tools/call',18,{name:'envdiff',arguments:{...envArgs,before:'BROKEN_SENSITIVE'}}),
+  rpc('tools/call',19,{name:'headercheck',arguments:headerArgs}),
+  rpc('tools/call',20,{name:'headercheck',arguments:{headers:'BROKEN_SENSITIVE'}}),
   rpc('ping','still-alive')
 ]
 const output = run('server.mjs',[],session.join('\r\n')+'\n').trim().split('\n').map(JSON.parse)
 assert.equal(output.length,session.length-1)
-const [early,init,list,billing,diff,sign,bad,missing,unknown,malformed,oversize,pairResult,pairError,tourResult,tourError,scopedResult,timedResult,demoOk,demoBad,envOk,envBad,ping] = output
+const [early,init,list,billing,diff,sign,bad,missing,unknown,malformed,oversize,pairResult,pairError,tourResult,tourError,scopedResult,timedResult,demoOk,demoBad,envOk,envBad,headerOk,headerBad,ping] = output
 assert.equal(early.error.code,-32002)
 assert.equal(init.result.protocolVersion,'2025-11-25')
-assert.deepEqual(list.result.tools.map(t=>t.name).sort(),['csvdiff','demozero','envdiff','pilotzero','plandiff','signofflink','webhookcheck'])
-assert.equal(init.result.serverInfo.version,'1.4.0')
+assert.deepEqual(list.result.tools.map(t=>t.name).sort(),['csvdiff','demozero','envdiff','headercheck','pilotzero','plandiff','signofflink','webhookcheck'])
+assert.equal(init.result.serverInfo.version,'1.5.0')
+const headerTool = list.result.tools.find(t=>t.name==='headercheck')
+assert.deepEqual(headerTool.inputSchema.required,['headers'])
+assert.equal(headerTool.inputSchema.additionalProperties,false)
+assert.equal(headerTool.annotations.readOnlyHint,true)
+assert.deepEqual(headerOk.result.structuredContent,headerResult)
+assert.equal(headerBad.result.isError,true)
 const envTool = list.result.tools.find(t=>t.name==='envdiff')
 assert.deepEqual(envTool.inputSchema.required,['before','after'])
 assert.equal(envTool.inputSchema.additionalProperties,false)
@@ -217,4 +233,4 @@ assert.equal(unknown.error.code,-32601)
 assert.equal(malformed.error.code,-32700)
 assert.equal(oversize.error.code,-32600)
 assert.deepEqual(ping,{jsonrpc:'2.0',id:'still-alive',result:{}})
-console.log('PASS seven CLI and MCP tools, webhook delivery log validation, env drift validation, image-free demo validation, tour validation, paired CSV keys, review receipts, redaction, size limits, malformed inputs and protocol recovery')
+console.log('PASS eight CLI and MCP tools, HTTP header hygiene validation, webhook delivery log validation, env drift validation, image-free demo validation, tour validation, paired CSV keys, review receipts, redaction, size limits, malformed inputs and protocol recovery')
