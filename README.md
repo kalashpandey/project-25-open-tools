@@ -1,6 +1,6 @@
 # Project 25 • Open Tools
 
-Run eight read-only checks on local exports. Start with the synthetic examples. No package installation, cloud account or API key required.
+Run nine read-only checks on local exports. Start with the synthetic examples. No package installation, cloud account or API key required.
 
 | Workflow | What you get | Agent instructions |
 |---|---|---|
@@ -12,6 +12,7 @@ Run eight read-only checks on local exports. Start with the synthetic examples. 
 | [EnvDiff](envdiff/README.md) | Compare `.env` snapshots for missing, extra, duplicate, placeholder, and mode-mismatched keys without exposing values | [envdiff](skills/p25-envdiff/SKILL.md) |
 | WebhookCheck | Audit exported webhook delivery logs for failures, duplicate successes, unresolved failures, and slow responses without exposing event IDs or payloads | [webhookcheck](skills/p25-webhookcheck/SKILL.md) |
 | HeaderCheck | Audit exported HTTP response headers for missing security headers, weak directives, CORS wildcards, leaky server banners, and insecure `Set-Cookie` flags without echoing values | [headercheck](skills/p25-headercheck/SKILL.md) |
+| LeakCheck | Scan exported logs, configs, diffs, or JSON text locally for unredacted provider keys, private key blocks, auth headers, credential URIs, JWTs, and inline secrets without echoing matched values | [leakcheck](skills/p25-leakcheck/SKILL.md) |
 
 DemoZero and EnvDiff are included in this combined package. Each linked repository runs independently. CSV Compare, PilotZero and EnvDiff include their browser apps. PlanDiff and SignOffLink include local checks for exports from the linked demos. Use this combined package when you want all six tools in one MCP server.
 
@@ -34,11 +35,13 @@ node cli.mjs demozero < examples/demozero.json
 node cli.mjs envdiff < examples/envdiff.json
 node cli.mjs webhookcheck < examples/webhookcheck.json
 node cli.mjs headercheck < examples/headercheck.json
+node cli.mjs leakcheck < examples/leakcheck.json
 node test.mjs
 node csvdiff.test.mjs
 node envdiff.test.mjs
 node webhookcheck.test.mjs
 node headercheck.test.mjs
+node leakcheck.test.mjs
 ```
 
 Expect one changed, one added and one removed record, then one conflict and one match, then a waiting review. The PilotZero example reports three steps, two distinct targets and one configured wait of three seconds. Set Wait for target for late-loading content. Omit waitSeconds for an immediate check. The DemoZero example reports two steps and three declared masks. Inspect every exported screenshot yourself before sharing. The validator cannot assess redaction.

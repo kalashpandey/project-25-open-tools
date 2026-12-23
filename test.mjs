@@ -128,6 +128,15 @@ assert.equal(headerResult.counts.headersParsed, 3)
 assert.equal(headerResult.counts.cookiesChecked, 1)
 assert.equal(headerResult.counts.leaky, 1)
 assert.doesNotMatch(JSON.stringify(headerResult),/SENSITIVE|example-secret|never-repeat/)
+const leakArgs = {
+  text:'Authorization: Bearer SENSITIVE_BEARER_123\nWEBHOOK_SECRET=example-secret\nAPI_KEY=[REDACTED]\nPASSWORD=changeme'
+}
+const leakResult = cli('leakcheck', leakArgs)
+assert.equal(leakResult.counts.linesChecked, 4)
+assert.equal(leakResult.counts.flaggedLines, 2)
+assert.equal(leakResult.counts.authHeader, 1)
+assert.equal(leakResult.counts.inlineSecret, 1)
+assert.doesNotMatch(JSON.stringify(leakResult),/SENSITIVE|example-secret|never-repeat/)
 for (const badIgnore of ['["1BAD"]','["PORT","PORT"]','null','{}','[',true,['PORT']]){
   cli('envdiff',{...envArgs,ignoreKeys:badIgnore},1)
 }
@@ -183,15 +192,23 @@ const session=[
   rpc('tools/call',18,{name:'envdiff',arguments:{...envArgs,before:'BROKEN_SENSITIVE'}}),
   rpc('tools/call',19,{name:'headercheck',arguments:headerArgs}),
   rpc('tools/call',20,{name:'headercheck',arguments:{headers:'BROKEN_SENSITIVE'}}),
+  rpc('tools/call',21,{name:'leakcheck',arguments:leakArgs}),
+  rpc('tools/call',22,{name:'leakcheck',arguments:{text:'   '}}),
   rpc('ping','still-alive')
 ]
 const output = run('server.mjs',[],session.join('\r\n')+'\n').trim().split('\n').map(JSON.parse)
 assert.equal(output.length,session.length-1)
-const [early,init,list,billing,diff,sign,bad,missing,unknown,malformed,oversize,pairResult,pairError,tourResult,tourError,scopedResult,timedResult,demoOk,demoBad,envOk,envBad,headerOk,headerBad,ping] = output
+const [early,init,list,billing,diff,sign,bad,missing,unknown,malformed,oversize,pairResult,pairError,tourResult,tourError,scopedResult,timedResult,demoOk,demoBad,envOk,envBad,headerOk,headerBad,leakOk,leakBad,ping] = output
 assert.equal(early.error.code,-32002)
 assert.equal(init.result.protocolVersion,'2025-11-25')
-assert.deepEqual(list.result.tools.map(t=>t.name).sort(),['csvdiff','demozero','envdiff','headercheck','pilotzero','plandiff','signofflink','webhookcheck'])
-assert.equal(init.result.serverInfo.version,'1.5.0')
+assert.deepEqual(list.result.tools.map(t=>t.name).sort(),['csvdiff','demozero','envdiff','headercheck','leakcheck','pilotzero','plandiff','signofflink','webhookcheck'])
+assert.equal(init.result.serverInfo.version,'1.6.0')
+const leakTool = list.result.tools.find(t=>t.name==='leakcheck')
+assert.deepEqual(leakTool.inputSchema.required,['text'])
+assert.equal(leakTool.inputSchema.additionalProperties,false)
+assert.equal(leakTool.annotations.readOnlyHint,true)
+assert.deepEqual(leakOk.result.structuredContent,leakResult)
+assert.equal(leakBad.result.isError,true)
 const headerTool = list.result.tools.find(t=>t.name==='headercheck')
 assert.deepEqual(headerTool.inputSchema.required,['headers'])
 assert.equal(headerTool.inputSchema.additionalProperties,false)
@@ -233,4 +250,4 @@ assert.equal(unknown.error.code,-32601)
 assert.equal(malformed.error.code,-32700)
 assert.equal(oversize.error.code,-32600)
 assert.deepEqual(ping,{jsonrpc:'2.0',id:'still-alive',result:{}})
-console.log('PASS eight CLI and MCP tools, HTTP header hygiene validation, webhook delivery log validation, env drift validation, image-free demo validation, tour validation, paired CSV keys, review receipts, redaction, size limits, malformed inputs and protocol recovery')
+console.log('PASS nine CLI and MCP tools, secret leak scanning, HTTP header hygiene validation, webhook delivery log validation, env drift validation, image-free demo validation, tour validation, paired CSV keys, review receipts, redaction, size limits, malformed inputs and protocol recovery')
