@@ -1,0 +1,3 @@
+{
+  "text": "# Synthetic app log export\nAuthorization: Bearer demo_bearer_token_98765\nDATABASE_URL=postgres://demo_user:demo_pass@db.example.invalid:5432/app\nSESSION=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJkZW1vX3VzZXIifQ.demo_signature_only\nWEBHOOK_SECRET=demo_inline_secret_value\nAPI_KEY=[REDACTED]\nPASSWORD=changeme\n"
+}
