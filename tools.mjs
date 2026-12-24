@@ -7,6 +7,7 @@ import {compareEnv} from './engines/envdiff.mjs'
 import {checkWebhooks} from './engines/webhookcheck.mjs'
 import {checkHeaders} from './engines/headercheck.mjs'
 import {checkLeaks} from './engines/leakcheck.mjs'
+import {checkCron} from './engines/croncheck.mjs'
 
 export const limit = 2 * 1024 * 1024
 const fieldLimit = 512 * 1024
@@ -114,6 +115,13 @@ const definitions = {
     run(args) {
       return checkLeaks({text:args.text})
     }
+  },
+  croncheck: {
+    description: 'Audit exported crontab text or JSON schedule arrays locally for syntax errors, out-of-range fields, impossible calendar dates, wildcard-minute pitfalls, high-frequency cadences, duplicates, and risky commands without echoing schedules or commands.',
+    fields: {schedule:'Raw crontab text or JSON array of cron expressions or {expression, command?} objects'},
+    run(args) {
+      return checkCron({schedule:args.schedule})
+    }
   }
 }
 
@@ -132,7 +140,7 @@ export const record = value => value !== null && typeof value==='object' && !Arr
 
 export async function invoke(name,args) {
   const tool = tools.find(t=>t.name===name)
-  if (!tool) throw new Error('Unknown tool. Choose plandiff, signofflink, csvdiff, pilotzero, demozero, envdiff, webhookcheck, headercheck or leakcheck.')
+  if (!tool) throw new Error('Unknown tool. Choose plandiff, signofflink, csvdiff, pilotzero, demozero, envdiff, webhookcheck, headercheck, leakcheck or croncheck.')
   const {required,properties} = tool.inputSchema
   if (!record(args) || required.some(k=>!Object.hasOwn(args,k)) ||
     Object.entries(args).some(([k,v])=>{
@@ -156,7 +164,8 @@ export async function invoke(name,args) {
       envdiff:'Check .env KEY=VALUE syntax, quote closure, key names, ignored keys and size limits. See API.md.',
       webhookcheck:'Check that logs is a valid JSON array or NDJSON of 1–5,000 records and optional maxLatencyMs is 1–300000. See API.md.',
       headercheck:'Check that headers is valid raw HTTP header text or a JSON header object with 1–500 entries. See API.md.',
-      leakcheck:'Check that text is a nonempty UTF-8 string up to 512 KiB and 20,000 lines. See API.md.'
+      leakcheck:'Check that text is a nonempty UTF-8 string up to 512 KiB and 20,000 lines. See API.md.',
+      croncheck:'Check that schedule is valid raw crontab text or a JSON array of 1–5,000 cron entries up to 512 KiB. See API.md.'
     }[name])
   }
 }

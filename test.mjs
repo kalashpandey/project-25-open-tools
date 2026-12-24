@@ -137,6 +137,15 @@ assert.equal(leakResult.counts.flaggedLines, 2)
 assert.equal(leakResult.counts.authHeader, 1)
 assert.equal(leakResult.counts.inlineSecret, 1)
 assert.doesNotMatch(JSON.stringify(leakResult),/SENSITIVE|example-secret|never-repeat/)
+const cronArgs = {
+  schedule:'0 2 * * * /usr/local/bin/SENSITIVE_JOB\n* 3 * * * /usr/local/bin/never-repeat\n0 0 30 2 * /usr/local/bin/example-secret'
+}
+const cronResult = cli('croncheck', cronArgs)
+assert.equal(cronResult.counts.jobsParsed, 3)
+assert.equal(cronResult.counts.valid, 3)
+assert.equal(cronResult.counts.wildcardMinutePitfall, 1)
+assert.equal(cronResult.counts.impossibleDate, 1)
+assert.doesNotMatch(JSON.stringify(cronResult),/SENSITIVE_JOB|never-repeat|example-secret/)
 for (const badIgnore of ['["1BAD"]','["PORT","PORT"]','null','{}','[',true,['PORT']]){
   cli('envdiff',{...envArgs,ignoreKeys:badIgnore},1)
 }
@@ -194,15 +203,23 @@ const session=[
   rpc('tools/call',20,{name:'headercheck',arguments:{headers:'BROKEN_SENSITIVE'}}),
   rpc('tools/call',21,{name:'leakcheck',arguments:leakArgs}),
   rpc('tools/call',22,{name:'leakcheck',arguments:{text:'   '}}),
+  rpc('tools/call',23,{name:'croncheck',arguments:cronArgs}),
+  rpc('tools/call',24,{name:'croncheck',arguments:{schedule:'# only comments SENSITIVE'}}),
   rpc('ping','still-alive')
 ]
 const output = run('server.mjs',[],session.join('\r\n')+'\n').trim().split('\n').map(JSON.parse)
 assert.equal(output.length,session.length-1)
-const [early,init,list,billing,diff,sign,bad,missing,unknown,malformed,oversize,pairResult,pairError,tourResult,tourError,scopedResult,timedResult,demoOk,demoBad,envOk,envBad,headerOk,headerBad,leakOk,leakBad,ping] = output
+const [early,init,list,billing,diff,sign,bad,missing,unknown,malformed,oversize,pairResult,pairError,tourResult,tourError,scopedResult,timedResult,demoOk,demoBad,envOk,envBad,headerOk,headerBad,leakOk,leakBad,cronOk,cronBad,ping] = output
 assert.equal(early.error.code,-32002)
 assert.equal(init.result.protocolVersion,'2025-11-25')
-assert.deepEqual(list.result.tools.map(t=>t.name).sort(),['csvdiff','demozero','envdiff','headercheck','leakcheck','pilotzero','plandiff','signofflink','webhookcheck'])
-assert.equal(init.result.serverInfo.version,'1.6.0')
+assert.deepEqual(list.result.tools.map(t=>t.name).sort(),['croncheck','csvdiff','demozero','envdiff','headercheck','leakcheck','pilotzero','plandiff','signofflink','webhookcheck'])
+assert.equal(init.result.serverInfo.version,'1.7.0')
+const cronTool = list.result.tools.find(t=>t.name==='croncheck')
+assert.deepEqual(cronTool.inputSchema.required,['schedule'])
+assert.equal(cronTool.inputSchema.additionalProperties,false)
+assert.equal(cronTool.annotations.readOnlyHint,true)
+assert.deepEqual(cronOk.result.structuredContent,cronResult)
+assert.equal(cronBad.result.isError,true)
 const leakTool = list.result.tools.find(t=>t.name==='leakcheck')
 assert.deepEqual(leakTool.inputSchema.required,['text'])
 assert.equal(leakTool.inputSchema.additionalProperties,false)
@@ -250,4 +267,4 @@ assert.equal(unknown.error.code,-32601)
 assert.equal(malformed.error.code,-32700)
 assert.equal(oversize.error.code,-32600)
 assert.deepEqual(ping,{jsonrpc:'2.0',id:'still-alive',result:{}})
-console.log('PASS nine CLI and MCP tools, secret leak scanning, HTTP header hygiene validation, webhook delivery log validation, env drift validation, image-free demo validation, tour validation, paired CSV keys, review receipts, redaction, size limits, malformed inputs and protocol recovery')
+console.log('PASS ten CLI and MCP tools, cron schedule validation, secret leak scanning, HTTP header hygiene validation, webhook delivery log validation, env drift validation, image-free demo validation, tour validation, paired CSV keys, review receipts, redaction, size limits, malformed inputs and protocol recovery')

