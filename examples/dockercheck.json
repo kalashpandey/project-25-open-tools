@@ -1,0 +1,3 @@
+{
+  "dockerfile": "# Synthetic Dockerfile export\nFROM node:latest AS builder\nWORKDIR /app\nCOPY . .\nRUN apt-get update && apt-get install -y curl\n\nFROM node:22-alpine\nWORKDIR /app\nENV API_TOKEN=sk_live_synthetic_example_token_12345\nADD https://example.invalid/agent.tar.gz /tmp/\nEXPOSE 22 8080\nCMD [\"node\", \"server.mjs\"]\n"
+}

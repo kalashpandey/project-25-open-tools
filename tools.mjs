@@ -8,6 +8,7 @@ import {checkWebhooks} from './engines/webhookcheck.mjs'
 import {checkHeaders} from './engines/headercheck.mjs'
 import {checkLeaks} from './engines/leakcheck.mjs'
 import {checkCron} from './engines/croncheck.mjs'
+import {checkDocker} from './engines/dockercheck.mjs'
 
 export const limit = 2 * 1024 * 1024
 const fieldLimit = 512 * 1024
@@ -122,6 +123,13 @@ const definitions = {
     run(args) {
       return checkCron({schedule:args.schedule})
     }
+  },
+  dockercheck: {
+    description: 'Audit exported Dockerfile or Containerfile text locally for unpinned base images, root final stages, missing healthchecks, embedded secrets, ADD misuse, broad build-context copies, risky RUN commands, and insecure EXPOSE ports without echoing images, commands, or values.',
+    fields: {dockerfile:'Exported Dockerfile or Containerfile text'},
+    run(args) {
+      return checkDocker({dockerfile:args.dockerfile})
+    }
   }
 }
 
@@ -140,7 +148,7 @@ export const record = value => value !== null && typeof value==='object' && !Arr
 
 export async function invoke(name,args) {
   const tool = tools.find(t=>t.name===name)
-  if (!tool) throw new Error('Unknown tool. Choose plandiff, signofflink, csvdiff, pilotzero, demozero, envdiff, webhookcheck, headercheck, leakcheck or croncheck.')
+  if (!tool) throw new Error('Unknown tool. Choose plandiff, signofflink, csvdiff, pilotzero, demozero, envdiff, webhookcheck, headercheck, leakcheck, croncheck or dockercheck.')
   const {required,properties} = tool.inputSchema
   if (!record(args) || required.some(k=>!Object.hasOwn(args,k)) ||
     Object.entries(args).some(([k,v])=>{
@@ -165,7 +173,8 @@ export async function invoke(name,args) {
       webhookcheck:'Check that logs is a valid JSON array or NDJSON of 1–5,000 records and optional maxLatencyMs is 1–300000. See API.md.',
       headercheck:'Check that headers is valid raw HTTP header text or a JSON header object with 1–500 entries. See API.md.',
       leakcheck:'Check that text is a nonempty UTF-8 string up to 512 KiB and 20,000 lines. See API.md.',
-      croncheck:'Check that schedule is valid raw crontab text or a JSON array of 1–5,000 cron entries up to 512 KiB. See API.md.'
+      croncheck:'Check that schedule is valid raw crontab text or a JSON array of 1–5,000 cron entries up to 512 KiB. See API.md.',
+      dockercheck:'Check that dockerfile is nonempty UTF-8 Dockerfile text with at least one instruction up to 512 KiB. See API.md.'
     }[name])
   }
 }
