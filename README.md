@@ -1,6 +1,6 @@
 # Project 25 • Open Tools
 
-Run nine read-only checks on local exports. Start with the synthetic examples. No package installation, cloud account or API key required.
+Run ten read-only checks on local exports. Start with the synthetic examples. No package installation, cloud account or API key required.
 
 | Workflow | What you get | Agent instructions |
 |---|---|---|
@@ -13,6 +13,7 @@ Run nine read-only checks on local exports. Start with the synthetic examples. N
 | WebhookCheck | Audit exported webhook delivery logs for failures, duplicate successes, unresolved failures, and slow responses without exposing event IDs or payloads | [webhookcheck](skills/p25-webhookcheck/SKILL.md) |
 | HeaderCheck | Audit exported HTTP response headers for missing security headers, weak directives, CORS wildcards, leaky server banners, and insecure `Set-Cookie` flags without echoing values | [headercheck](skills/p25-headercheck/SKILL.md) |
 | LeakCheck | Scan exported logs, configs, diffs, or JSON text locally for unredacted provider keys, private key blocks, auth headers, credential URIs, JWTs, and inline secrets without echoing matched values | [leakcheck](skills/p25-leakcheck/SKILL.md) |
+| CronCheck | Audit exported crontab text or JSON schedule arrays locally for syntax errors, out-of-range fields, impossible dates, wildcard-minute pitfalls, high-frequency cadences, duplicates, and risky commands without echoing schedules or commands | [croncheck](skills/p25-croncheck/SKILL.md) |
 
 DemoZero and EnvDiff are included in this combined package. Each linked repository runs independently. CSV Compare, PilotZero and EnvDiff include their browser apps. PlanDiff and SignOffLink include local checks for exports from the linked demos. Use this combined package when you want all six tools in one MCP server.
 
@@ -36,12 +37,14 @@ node cli.mjs envdiff < examples/envdiff.json
 node cli.mjs webhookcheck < examples/webhookcheck.json
 node cli.mjs headercheck < examples/headercheck.json
 node cli.mjs leakcheck < examples/leakcheck.json
+node cli.mjs croncheck < examples/croncheck.json
 node test.mjs
 node csvdiff.test.mjs
 node envdiff.test.mjs
 node webhookcheck.test.mjs
 node headercheck.test.mjs
 node leakcheck.test.mjs
+node croncheck.test.mjs
 ```
 
 Expect one changed, one added and one removed record, then one conflict and one match, then a waiting review. The PilotZero example reports three steps, two distinct targets and one configured wait of three seconds. Set Wait for target for late-loading content. Omit waitSeconds for an immediate check. The DemoZero example reports two steps and three declared masks. Inspect every exported screenshot yourself before sharing. The validator cannot assess redaction.
