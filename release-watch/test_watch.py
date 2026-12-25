@@ -27,3 +27,17 @@ with tempfile.TemporaryDirectory() as tmp:
     assert [json.loads(line)["title"] for line in matches.splitlines()] == ["Demo model","Older demo"]
     assert subprocess.run(cmd+["--recent","0"],capture_output=True).returncode == 2
     print("PASS offline filtering, both feed date formats, ordering, invalid dates and bounds")
+    titles = ["rust-v0.181.0-alpha.14", "v1.3RC2", "2.0-beta", "1.2.3-preview.1",
+              "v2.1-canary", "3.1-nightly", "Alpha research", "v1.0", "2.1 Alphabet"]
+    with sqlite3.connect(path) as db:
+        db.executemany("INSERT INTO events VALUES(?,?,?,?,?)",
+                       [("Codex", f"https://example.org/t{i}", t, now.isoformat(), now.isoformat())
+                        for i, t in enumerate(titles)])
+    def results(*flags):
+        raw = subprocess.check_output(cmd + ["--recent", "2", "--provider", "Codex", *flags], text=True)
+        return {json.loads(row)["title"] for row in raw.splitlines()}
+    assert results("--hide-prereleases") == set(titles[6:] + ["Other demo"])
+    assert results("--hide-prereleases", "--keyword", "ALPHA") == {"Alpha research", "2.1 Alphabet"}
+    assert results() == set(titles + ["Other demo"])
+    assert subprocess.run(cmd+["--hide-prereleases"], capture_output=True).returncode == 2
+    print("PASS optional prerelease filtering, retained history and combined filters")

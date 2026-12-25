@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Read official product announcement feeds once. Keep private receipts in SQLite."""
 import argparse
+import re
 import concurrent.futures
 import datetime
 from email.utils import parsedate_to_datetime
@@ -55,7 +56,14 @@ def publication_time(value):
     return stamp if stamp and stamp.tzinfo else None
 
 
-def recent(db, days, keyword, provider, now):
+# Limit filtering to version labels, never prose such as "Alpha research".
+PRERELEASE = re.compile(
+    r"(?<![a-z0-9])v?\d+(?:\.\d+){1,3}[-. ]?"
+    r"(?:alpha|beta|rc|preview|canary|nightly)(?=[.\d+ _-]|$)", re.I
+)
+
+
+def recent(db, days, keyword, provider, now, hide_prereleases=False):
     earliest = now - datetime.timedelta(days=days)
     records = []
     for source, url, title, published, detected in db.execute(
@@ -67,6 +75,8 @@ def recent(db, days, keyword, provider, now):
         if provider and source != provider:
             continue
         if keyword.casefold() not in title.casefold():
+            continue
+        if hide_prereleases and PRERELEASE.search(title):
             continue
         records.append((stamp, dict(source=source, url=url, title=title,
                                     published=published, detected=detected)))
@@ -80,10 +90,12 @@ def main():
     parser.add_argument("--recent", type=int, metavar="DAYS", help="Search the local archive offline")
     parser.add_argument("--keyword", default="", help="Case-insensitive title substring")
     parser.add_argument("--provider", choices=sorted(FEEDS))
+    parser.add_argument("--hide-prereleases", action="store_true",
+                        help="Skip version-labelled previews in offline results")
     args = parser.parse_args()
     if args.recent is not None and not 1 <= args.recent <= 90:
         parser.error("--recent accepts 1–90 days")
-    if (args.keyword or args.provider) and not args.recent:
+    if (args.keyword or args.provider or args.hide_prereleases) and not args.recent:
         parser.error("use --recent for archive filters")
     if args.recent and not Path(args.db).is_file():
         parser.error("run a feed scan first to create the archive")
@@ -92,7 +104,7 @@ def main():
     with sqlite3.connect(args.db) as db, concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
         db.execute("CREATE TABLE IF NOT EXISTS events(source, url, title, published, detected, PRIMARY KEY(source,url))")
         if args.recent:
-            recent(db, args.recent, args.keyword, args.provider, datetime.datetime.now(datetime.timezone.utc))
+            recent(db, args.recent, args.keyword, args.provider, datetime.datetime.now(datetime.timezone.utc), args.hide_prereleases)
             return
         jobs = {pool.submit(read, source):source for source in FEEDS}
         for job in concurrent.futures.as_completed(jobs):
