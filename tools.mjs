@@ -11,6 +11,7 @@ import {checkCron} from './engines/croncheck.mjs'
 import {checkDocker} from './engines/dockercheck.mjs'
 import {checkPkg} from './engines/pkgcheck.mjs'
 import {checkWorkflow} from './engines/workflowcheck.mjs'
+import {checkCompose} from './engines/composecheck.mjs'
 
 export const limit = 2 * 1024 * 1024
 const fieldLimit = 512 * 1024
@@ -146,6 +147,13 @@ const definitions = {
     run(args) {
       return checkWorkflow({workflow:args.workflow})
     }
+  },
+  composecheck: {
+    description: 'Audit exported Docker Compose YAML locally for unpinned images, privileged containers, host namespaces, dangerous capabilities, weak security options, root users, Docker socket or sensitive host mounts, exposed sensitive ports, embedded secrets, risky commands, missing healthchecks, and insecure build contexts without echoing service names, images, volumes, ports, commands, or secrets.',
+    fields: {compose:'Exported Docker Compose YAML or JSON text'},
+    run(args) {
+      return checkCompose({compose:args.compose})
+    }
   }
 }
 
@@ -164,7 +172,7 @@ export const record = value => value !== null && typeof value==='object' && !Arr
 
 export async function invoke(name,args) {
   const tool = tools.find(t=>t.name===name)
-  if (!tool) throw new Error('Unknown tool. Choose plandiff, signofflink, csvdiff, pilotzero, demozero, envdiff, webhookcheck, headercheck, leakcheck, croncheck, dockercheck, pkgcheck or workflowcheck.')
+  if (!tool) throw new Error('Unknown tool. Choose plandiff, signofflink, csvdiff, pilotzero, demozero, envdiff, webhookcheck, headercheck, leakcheck, croncheck, dockercheck, pkgcheck, workflowcheck or composecheck.')
   const {required,properties} = tool.inputSchema
   if (!record(args) || required.some(k=>!Object.hasOwn(args,k)) ||
     Object.entries(args).some(([k,v])=>{
@@ -192,7 +200,8 @@ export async function invoke(name,args) {
       croncheck:'Check that schedule is valid raw crontab text or a JSON array of 1–5,000 cron entries up to 512 KiB. See API.md.',
       dockercheck:'Check that dockerfile is nonempty UTF-8 Dockerfile text with at least one instruction up to 512 KiB. See API.md.',
       pkgcheck:'Check that manifest is a valid UTF-8 JSON package.json object with at most 5,000 entries up to 512 KiB. See API.md.',
-      workflowcheck:'Check that workflow is valid UTF-8 GitHub Actions YAML or JSON with triggers and jobs up to 512 KiB. See API.md.'
+      workflowcheck:'Check that workflow is valid UTF-8 GitHub Actions YAML or JSON with triggers and jobs up to 512 KiB. See API.md.',
+      composecheck:'Check that compose is valid UTF-8 Docker Compose YAML or JSON up to 512 KiB. See API.md.'
     }[name])
   }
 }
