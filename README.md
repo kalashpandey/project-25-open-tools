@@ -1,6 +1,6 @@
 # Project 25 • Open Tools
 
-Run twelve read-only checks on local exports. Start with the synthetic examples. No package installation, cloud account or API key required.
+Run thirteen read-only checks on local exports. Start with the synthetic examples. No package installation, cloud account or API key required.
 
 | Workflow | What you get | Agent instructions |
 |---|---|---|
@@ -16,6 +16,7 @@ Run twelve read-only checks on local exports. Start with the synthetic examples.
 | CronCheck | Audit exported crontab text or JSON schedule arrays locally for syntax errors, out-of-range fields, impossible dates, wildcard-minute pitfalls, high-frequency cadences, duplicates, and risky commands without echoing schedules or commands | [croncheck](skills/p25-croncheck/SKILL.md) |
 | DockerCheck | Audit exported Dockerfile or Containerfile text locally for unpinned base images, root final stages, missing healthchecks, embedded secrets, `ADD` misuse, broad context copies, risky `RUN` commands, and insecure `EXPOSE` ports without echoing images or commands | [dockercheck](skills/p25-dockercheck/SKILL.md) |
 | PkgCheck | Audit exported `package.json` manifests locally for floating versions, unpinned git/tarball/file sources, insecure HTTP transport, lifecycle install scripts, risky script commands, duplicate dependencies, embedded secrets, and missing metadata without echoing package names, commands, or URLs | [pkgcheck](skills/p25-pkgcheck/SKILL.md) |
+| WorkflowCheck | Audit exported GitHub Actions workflow YAML locally for unpinned actions, script injection, broad or missing permissions, unsafe `pull_request_target` checkouts, missing job timeouts, self-hosted runners, risky `run` commands, embedded secrets, and deprecated workflow commands without echoing names, actions, commands, or secrets | [workflowcheck](skills/p25-workflowcheck/SKILL.md) |
 
 DemoZero and EnvDiff are included in this combined package. Each linked repository runs independently. CSV Compare, PilotZero and EnvDiff include their browser apps. PlanDiff and SignOffLink include local checks for exports from the linked demos. Use this combined package when you want all six tools in one MCP server.
 
@@ -42,6 +43,7 @@ node cli.mjs leakcheck < examples/leakcheck.json
 node cli.mjs croncheck < examples/croncheck.json
 node cli.mjs dockercheck < examples/dockercheck.json
 node cli.mjs pkgcheck < examples/pkgcheck.json
+node cli.mjs workflowcheck < examples/workflowcheck.json
 node test.mjs
 node csvdiff.test.mjs
 node envdiff.test.mjs
@@ -51,6 +53,7 @@ node leakcheck.test.mjs
 node croncheck.test.mjs
 node dockercheck.test.mjs
 node pkgcheck.test.mjs
+node workflowcheck.test.mjs
 ```
 
 Expect one changed, one added and one removed record, then one conflict and one match, then a waiting review. The PilotZero example reports three steps, two distinct targets and one configured wait of three seconds. Set Wait for target for late-loading content. Omit waitSeconds for an immediate check. The DemoZero example reports two steps and three declared masks. Inspect every exported screenshot yourself before sharing. The validator cannot assess redaction.

@@ -10,6 +10,7 @@ import {checkLeaks} from './engines/leakcheck.mjs'
 import {checkCron} from './engines/croncheck.mjs'
 import {checkDocker} from './engines/dockercheck.mjs'
 import {checkPkg} from './engines/pkgcheck.mjs'
+import {checkWorkflow} from './engines/workflowcheck.mjs'
 
 export const limit = 2 * 1024 * 1024
 const fieldLimit = 512 * 1024
@@ -138,6 +139,13 @@ const definitions = {
     run(args) {
       return checkPkg({manifest:args.manifest})
     }
+  },
+  workflowcheck: {
+    description: 'Audit exported GitHub Actions workflow YAML locally for unpinned actions, script injection, broad or missing permissions, unsafe pull_request_target checkouts, missing job timeouts, self-hosted runners, risky run commands, embedded secrets, and deprecated workflow commands without echoing names, actions, commands, or secrets.',
+    fields: {workflow:'Exported GitHub Actions workflow YAML or JSON text'},
+    run(args) {
+      return checkWorkflow({workflow:args.workflow})
+    }
   }
 }
 
@@ -156,7 +164,7 @@ export const record = value => value !== null && typeof value==='object' && !Arr
 
 export async function invoke(name,args) {
   const tool = tools.find(t=>t.name===name)
-  if (!tool) throw new Error('Unknown tool. Choose plandiff, signofflink, csvdiff, pilotzero, demozero, envdiff, webhookcheck, headercheck, leakcheck, croncheck, dockercheck or pkgcheck.')
+  if (!tool) throw new Error('Unknown tool. Choose plandiff, signofflink, csvdiff, pilotzero, demozero, envdiff, webhookcheck, headercheck, leakcheck, croncheck, dockercheck, pkgcheck or workflowcheck.')
   const {required,properties} = tool.inputSchema
   if (!record(args) || required.some(k=>!Object.hasOwn(args,k)) ||
     Object.entries(args).some(([k,v])=>{
@@ -183,7 +191,8 @@ export async function invoke(name,args) {
       leakcheck:'Check that text is a nonempty UTF-8 string up to 512 KiB and 20,000 lines. See API.md.',
       croncheck:'Check that schedule is valid raw crontab text or a JSON array of 1–5,000 cron entries up to 512 KiB. See API.md.',
       dockercheck:'Check that dockerfile is nonempty UTF-8 Dockerfile text with at least one instruction up to 512 KiB. See API.md.',
-      pkgcheck:'Check that manifest is a valid UTF-8 JSON package.json object with at most 5,000 entries up to 512 KiB. See API.md.'
+      pkgcheck:'Check that manifest is a valid UTF-8 JSON package.json object with at most 5,000 entries up to 512 KiB. See API.md.',
+      workflowcheck:'Check that workflow is valid UTF-8 GitHub Actions YAML or JSON with triggers and jobs up to 512 KiB. See API.md.'
     }[name])
   }
 }
