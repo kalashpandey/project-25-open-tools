@@ -204,6 +204,19 @@ assert.equal(composeResult.counts.secretExposed, 1)
 assert.equal(composeResult.counts.riskyCommand, 1)
 assert.equal(composeResult.counts.missingHealthcheck, 1)
 assert.doesNotMatch(JSON.stringify(composeResult),/SENSITIVE|never-repeat|example\.invalid|docker\.sock|5432|sk_live_/)
+const nginxArgs = {
+  config:'server {\n  listen 80;\n  server_name SENSITIVE.example.invalid;\n  server_tokens on;\n  autoindex on;\n  client_max_body_size 0;\n  location /.env {\n    root /var/www/never-repeat;\n  }\n  location /api {\n    proxy_pass http://api.example.invalid;\n    proxy_set_header Authorization "Bearer sk_live_SENSITIVE_9876543210abcdef";\n  }\n}\n'
+}
+const nginxResult = cli('nginxcheck', nginxArgs)
+assert.equal(nginxResult.counts.serverTokensOn, 1)
+assert.equal(nginxResult.counts.missingTlsRedirect, 1)
+assert.equal(nginxResult.counts.autoindexOn, 1)
+assert.equal(nginxResult.counts.unboundedBody, 1)
+assert.equal(nginxResult.counts.exposedSensitivePath, 1)
+assert.equal(nginxResult.counts.insecureProxy, 1)
+assert.equal(nginxResult.counts.secretExposed, 1)
+assert.equal(nginxResult.counts.proxyHeaderIssue, 1)
+assert.doesNotMatch(JSON.stringify(nginxResult),/SENSITIVE|never-repeat|example\.invalid|sk_live_|\/var\/www/)
 for (const badIgnore of ['["1BAD"]','["PORT","PORT"]','null','{}','[',true,['PORT']]){
   cli('envdiff',{...envArgs,ignoreKeys:badIgnore},1)
 }
@@ -271,15 +284,23 @@ const session=[
   rpc('tools/call',30,{name:'workflowcheck',arguments:{workflow:'- just a list SENSITIVE'}}),
   rpc('tools/call',31,{name:'composecheck',arguments:composeArgs}),
   rpc('tools/call',32,{name:'composecheck',arguments:{compose:'- just a list SENSITIVE'}}),
+  rpc('tools/call',33,{name:'nginxcheck',arguments:nginxArgs}),
+  rpc('tools/call',34,{name:'nginxcheck',arguments:{config:'# only comments SENSITIVE'}}),
   rpc('ping','still-alive')
 ]
 const output = run('server.mjs',[],session.join('\r\n')+'\n').trim().split('\n').map(JSON.parse)
 assert.equal(output.length,session.length-1)
-const [early,init,list,billing,diff,sign,bad,missing,unknown,malformed,oversize,pairResult,pairError,tourResult,tourError,scopedResult,timedResult,demoOk,demoBad,envOk,envBad,headerOk,headerBad,leakOk,leakBad,cronOk,cronBad,dockerOk,dockerBad,pkgOk,pkgBad,workflowOk,workflowBad,composeOk,composeBad,ping] = output
+const [early,init,list,billing,diff,sign,bad,missing,unknown,malformed,oversize,pairResult,pairError,tourResult,tourError,scopedResult,timedResult,demoOk,demoBad,envOk,envBad,headerOk,headerBad,leakOk,leakBad,cronOk,cronBad,dockerOk,dockerBad,pkgOk,pkgBad,workflowOk,workflowBad,composeOk,composeBad,nginxOk,nginxBad,ping] = output
 assert.equal(early.error.code,-32002)
 assert.equal(init.result.protocolVersion,'2025-11-25')
-assert.deepEqual(list.result.tools.map(t=>t.name).sort(),['composecheck','croncheck','csvdiff','demozero','dockercheck','envdiff','headercheck','leakcheck','pilotzero','pkgcheck','plandiff','signofflink','webhookcheck','workflowcheck'])
-assert.equal(init.result.serverInfo.version,'1.11.0')
+assert.deepEqual(list.result.tools.map(t=>t.name).sort(),['composecheck','croncheck','csvdiff','demozero','dockercheck','envdiff','headercheck','leakcheck','nginxcheck','pilotzero','pkgcheck','plandiff','signofflink','webhookcheck','workflowcheck'])
+assert.equal(init.result.serverInfo.version,'1.12.0')
+const nginxTool = list.result.tools.find(t=>t.name==='nginxcheck')
+assert.deepEqual(nginxTool.inputSchema.required,['config'])
+assert.equal(nginxTool.inputSchema.additionalProperties,false)
+assert.equal(nginxTool.annotations.readOnlyHint,true)
+assert.deepEqual(nginxOk.result.structuredContent,nginxResult)
+assert.equal(nginxBad.result.isError,true)
 const composeTool = list.result.tools.find(t=>t.name==='composecheck')
 assert.deepEqual(composeTool.inputSchema.required,['compose'])
 assert.equal(composeTool.inputSchema.additionalProperties,false)
@@ -357,4 +378,4 @@ assert.equal(unknown.error.code,-32601)
 assert.equal(malformed.error.code,-32700)
 assert.equal(oversize.error.code,-32600)
 assert.deepEqual(ping,{jsonrpc:'2.0',id:'still-alive',result:{}})
-console.log('PASS fourteen CLI and MCP tools, Docker Compose hygiene validation, GitHub Actions workflow hygiene validation, package.json manifest hygiene validation, Dockerfile hygiene validation, cron schedule validation, secret leak scanning, HTTP header hygiene validation, webhook delivery log validation, env drift validation, image-free demo validation, tour validation, paired CSV keys, review receipts, redaction, size limits, malformed inputs and protocol recovery')
+console.log('PASS fifteen CLI and MCP tools, Nginx config hygiene validation, Docker Compose hygiene validation, GitHub Actions workflow hygiene validation, package.json manifest hygiene validation, Dockerfile hygiene validation, cron schedule validation, secret leak scanning, HTTP header hygiene validation, webhook delivery log validation, env drift validation, image-free demo validation, tour validation, paired CSV keys, review receipts, redaction, size limits, malformed inputs and protocol recovery')
