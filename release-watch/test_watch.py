@@ -41,3 +41,9 @@ with tempfile.TemporaryDirectory() as tmp:
     assert results() == set(titles + ["Other demo"])
     assert subprocess.run(cmd+["--hide-prereleases"], capture_output=True).returncode == 2
     print("PASS optional prerelease filtering, retained history and combined filters")
+    assert results("--hide-prereleases","--limit","1") == {"2.1 Alphabet"}
+    assert results("--keyword","alpha","--limit","2") == {"Alpha research","2.1 Alphabet"}
+    assert results("--limit","100") == results()
+    for invalid in [["--limit","1"],["--recent","7","--limit","0"],["--recent","7","--limit","101"]]:
+        assert subprocess.run(cmd+invalid,capture_output=True).returncode==2
+    print("PASS newest matches, combined filters, limits and unchanged history")

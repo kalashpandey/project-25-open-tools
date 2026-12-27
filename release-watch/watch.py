@@ -63,7 +63,7 @@ PRERELEASE = re.compile(
 )
 
 
-def recent(db, days, keyword, provider, now, hide_prereleases=False):
+def recent(db, days, keyword, provider, now, hide_prereleases=False, limit=None):
     earliest = now - datetime.timedelta(days=days)
     records = []
     for source, url, title, published, detected in db.execute(
@@ -80,7 +80,7 @@ def recent(db, days, keyword, provider, now, hide_prereleases=False):
             continue
         records.append((stamp, dict(source=source, url=url, title=title,
                                     published=published, detected=detected)))
-    for _, entry in sorted(records, key=lambda row: (row[0], row[1]["url"]), reverse=True):
+    for _, entry in sorted(records, key=lambda row: (row[0], row[1]["url"]), reverse=True)[:limit]:
         print(json.dumps(entry, ensure_ascii=True))
 
 
@@ -92,10 +92,13 @@ def main():
     parser.add_argument("--provider", choices=sorted(FEEDS))
     parser.add_argument("--hide-prereleases", action="store_true",
                         help="Skip version-labelled previews in offline results")
+    parser.add_argument("--limit", type=int, help="Return the newest 1–100 matching archive entries")
     args = parser.parse_args()
+    if args.limit is not None and not 1 <= args.limit <= 100:
+        parser.error("--limit accepts 1–100 results")
     if args.recent is not None and not 1 <= args.recent <= 90:
         parser.error("--recent accepts 1–90 days")
-    if (args.keyword or args.provider or args.hide_prereleases) and not args.recent:
+    if (args.keyword or args.provider or args.hide_prereleases or args.limit is not None) and not args.recent:
         parser.error("use --recent for archive filters")
     if args.recent and not Path(args.db).is_file():
         parser.error("run a feed scan first to create the archive")
@@ -104,7 +107,7 @@ def main():
     with sqlite3.connect(args.db) as db, concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
         db.execute("CREATE TABLE IF NOT EXISTS events(source, url, title, published, detected, PRIMARY KEY(source,url))")
         if args.recent:
-            recent(db, args.recent, args.keyword, args.provider, datetime.datetime.now(datetime.timezone.utc), args.hide_prereleases)
+            recent(db, args.recent, args.keyword, args.provider, datetime.datetime.now(datetime.timezone.utc), args.hide_prereleases, args.limit)
             return
         jobs = {pool.submit(read, source):source for source in FEEDS}
         for job in concurrent.futures.as_completed(jobs):
