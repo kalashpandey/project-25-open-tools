@@ -217,6 +217,18 @@ assert.equal(nginxResult.counts.insecureProxy, 1)
 assert.equal(nginxResult.counts.secretExposed, 1)
 assert.equal(nginxResult.counts.proxyHeaderIssue, 1)
 assert.doesNotMatch(JSON.stringify(nginxResult),/SENSITIVE|never-repeat|example\.invalid|sk_live_|\/var\/www/)
+const sqlArgs = {
+  sql:'BEGIN;\nSET FOREIGN_KEY_CHECKS = 0;\nALTER TABLE SENSITIVE_TBL ADD COLUMN tier TEXT NOT NULL;\nDELETE FROM SENSITIVE_SESSIONS;\nDROP TABLE SENSITIVE_OLD;\nGRANT ALL ON *.* TO \'SENSITIVE_USER\'@\'%\';\nCREATE USER \'svc\' IDENTIFIED BY \'never-repeat-secret-99\';\n'
+}
+const sqlResult = cli('sqlcheck', sqlArgs)
+assert.equal(sqlResult.counts.statementsChecked, 7)
+assert.equal(sqlResult.counts.destructiveDdl, 1)
+assert.equal(sqlResult.counts.unfilteredDml, 1)
+assert.equal(sqlResult.counts.riskyDdl, 2)
+assert.equal(sqlResult.counts.excessivePrivilege, 1)
+assert.equal(sqlResult.counts.secretExposed, 1)
+assert.equal(sqlResult.counts.unclosedTransaction, 1)
+assert.doesNotMatch(JSON.stringify(sqlResult),/SENSITIVE|never-repeat|tier/)
 for (const badIgnore of ['["1BAD"]','["PORT","PORT"]','null','{}','[',true,['PORT']]){
   cli('envdiff',{...envArgs,ignoreKeys:badIgnore},1)
 }
@@ -286,15 +298,23 @@ const session=[
   rpc('tools/call',32,{name:'composecheck',arguments:{compose:'- just a list SENSITIVE'}}),
   rpc('tools/call',33,{name:'nginxcheck',arguments:nginxArgs}),
   rpc('tools/call',34,{name:'nginxcheck',arguments:{config:'# only comments SENSITIVE'}}),
+  rpc('tools/call',35,{name:'sqlcheck',arguments:sqlArgs}),
+  rpc('tools/call',36,{name:'sqlcheck',arguments:{sql:'-- only comments SENSITIVE'}}),
   rpc('ping','still-alive')
 ]
 const output = run('server.mjs',[],session.join('\r\n')+'\n').trim().split('\n').map(JSON.parse)
 assert.equal(output.length,session.length-1)
-const [early,init,list,billing,diff,sign,bad,missing,unknown,malformed,oversize,pairResult,pairError,tourResult,tourError,scopedResult,timedResult,demoOk,demoBad,envOk,envBad,headerOk,headerBad,leakOk,leakBad,cronOk,cronBad,dockerOk,dockerBad,pkgOk,pkgBad,workflowOk,workflowBad,composeOk,composeBad,nginxOk,nginxBad,ping] = output
+const [early,init,list,billing,diff,sign,bad,missing,unknown,malformed,oversize,pairResult,pairError,tourResult,tourError,scopedResult,timedResult,demoOk,demoBad,envOk,envBad,headerOk,headerBad,leakOk,leakBad,cronOk,cronBad,dockerOk,dockerBad,pkgOk,pkgBad,workflowOk,workflowBad,composeOk,composeBad,nginxOk,nginxBad,sqlOk,sqlBad,ping] = output
 assert.equal(early.error.code,-32002)
 assert.equal(init.result.protocolVersion,'2025-11-25')
-assert.deepEqual(list.result.tools.map(t=>t.name).sort(),['composecheck','croncheck','csvdiff','demozero','dockercheck','envdiff','headercheck','leakcheck','nginxcheck','pilotzero','pkgcheck','plandiff','signofflink','webhookcheck','workflowcheck'])
-assert.equal(init.result.serverInfo.version,'1.12.0')
+assert.deepEqual(list.result.tools.map(t=>t.name).sort(),['composecheck','croncheck','csvdiff','demozero','dockercheck','envdiff','headercheck','leakcheck','nginxcheck','pilotzero','pkgcheck','plandiff','signofflink','sqlcheck','webhookcheck','workflowcheck'])
+assert.equal(init.result.serverInfo.version,'1.13.0')
+const sqlTool = list.result.tools.find(t=>t.name==='sqlcheck')
+assert.deepEqual(sqlTool.inputSchema.required,['sql'])
+assert.equal(sqlTool.inputSchema.additionalProperties,false)
+assert.equal(sqlTool.annotations.readOnlyHint,true)
+assert.deepEqual(sqlOk.result.structuredContent,sqlResult)
+assert.equal(sqlBad.result.isError,true)
 const nginxTool = list.result.tools.find(t=>t.name==='nginxcheck')
 assert.deepEqual(nginxTool.inputSchema.required,['config'])
 assert.equal(nginxTool.inputSchema.additionalProperties,false)
@@ -378,4 +398,4 @@ assert.equal(unknown.error.code,-32601)
 assert.equal(malformed.error.code,-32700)
 assert.equal(oversize.error.code,-32600)
 assert.deepEqual(ping,{jsonrpc:'2.0',id:'still-alive',result:{}})
-console.log('PASS fifteen CLI and MCP tools, Nginx config hygiene validation, Docker Compose hygiene validation, GitHub Actions workflow hygiene validation, package.json manifest hygiene validation, Dockerfile hygiene validation, cron schedule validation, secret leak scanning, HTTP header hygiene validation, webhook delivery log validation, env drift validation, image-free demo validation, tour validation, paired CSV keys, review receipts, redaction, size limits, malformed inputs and protocol recovery')
+console.log('PASS sixteen CLI and MCP tools, SQL migration hygiene validation, Nginx config hygiene validation, Docker Compose hygiene validation, GitHub Actions workflow hygiene validation, package.json manifest hygiene validation, Dockerfile hygiene validation, cron schedule validation, secret leak scanning, HTTP header hygiene validation, webhook delivery log validation, env drift validation, image-free demo validation, tour validation, paired CSV keys, review receipts, redaction, size limits, malformed inputs and protocol recovery')

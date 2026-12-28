@@ -13,6 +13,7 @@ import {checkPkg} from './engines/pkgcheck.mjs'
 import {checkWorkflow} from './engines/workflowcheck.mjs'
 import {checkCompose} from './engines/composecheck.mjs'
 import {checkNginx} from './engines/nginxcheck.mjs'
+import {checkSql} from './engines/sqlcheck.mjs'
 
 export const limit = 2 * 1024 * 1024
 const fieldLimit = 512 * 1024
@@ -162,6 +163,13 @@ const definitions = {
     run(args) {
       return checkNginx({config:args.config})
     }
+  },
+  sqlcheck: {
+    description: 'Audit exported SQL migration or DDL scripts locally for destructive DDL, unfiltered DELETE/UPDATE statements, risky table alterations or disabled integrity checks, excessive GRANT privileges, embedded passwords or provider secrets, dangerous OS/file execution, and unclosed transactions without echoing table names, columns, queries, or secrets.',
+    fields: {sql:'Exported SQL migration or DDL script text'},
+    run(args) {
+      return checkSql({sql:args.sql})
+    }
   }
 }
 
@@ -180,7 +188,7 @@ export const record = value => value !== null && typeof value==='object' && !Arr
 
 export async function invoke(name,args) {
   const tool = tools.find(t=>t.name===name)
-  if (!tool) throw new Error('Unknown tool. Choose plandiff, signofflink, csvdiff, pilotzero, demozero, envdiff, webhookcheck, headercheck, leakcheck, croncheck, dockercheck, pkgcheck, workflowcheck, composecheck or nginxcheck.')
+  if (!tool) throw new Error('Unknown tool. Choose plandiff, signofflink, csvdiff, pilotzero, demozero, envdiff, webhookcheck, headercheck, leakcheck, croncheck, dockercheck, pkgcheck, workflowcheck, composecheck, nginxcheck or sqlcheck.')
   const {required,properties} = tool.inputSchema
   if (!record(args) || required.some(k=>!Object.hasOwn(args,k)) ||
     Object.entries(args).some(([k,v])=>{
@@ -210,7 +218,8 @@ export async function invoke(name,args) {
       pkgcheck:'Check that manifest is a valid UTF-8 JSON package.json object with at most 5,000 entries up to 512 KiB. See API.md.',
       workflowcheck:'Check that workflow is valid UTF-8 GitHub Actions YAML or JSON with triggers and jobs up to 512 KiB. See API.md.',
       composecheck:'Check that compose is valid UTF-8 Docker Compose YAML or JSON up to 512 KiB. See API.md.',
-      nginxcheck:'Check that config is valid UTF-8 Nginx configuration text with at least one directive or block up to 512 KiB. See API.md.'
+      nginxcheck:'Check that config is valid UTF-8 Nginx configuration text with at least one directive or block up to 512 KiB. See API.md.',
+      sqlcheck:'Check that sql is valid UTF-8 SQL text with at least one valid SQL statement up to 512 KiB. See API.md.'
     }[name])
   }
 }
