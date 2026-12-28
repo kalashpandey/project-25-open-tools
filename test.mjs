@@ -229,6 +229,17 @@ assert.equal(sqlResult.counts.excessivePrivilege, 1)
 assert.equal(sqlResult.counts.secretExposed, 1)
 assert.equal(sqlResult.counts.unclosedTransaction, 1)
 assert.doesNotMatch(JSON.stringify(sqlResult),/SENSITIVE|never-repeat|tier/)
+const k8sArgs = {
+  manifest:'apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: SENSITIVE_DEPLOY\nspec:\n  template:\n    spec:\n      hostNetwork: true\n      containers:\n        - name: SENSITIVE_APP\n          image: nginx:latest\n          securityContext:\n            privileged: true\n          env:\n            - name: API_TOKEN\n              value: sk_live_SENSITIVE_9876543210abcdef\n---\napiVersion: rbac.authorization.k8s.io/v1\nkind: ClusterRole\nmetadata:\n  name: SENSITIVE_ROLE\nrules:\n  - apiGroups: ["*"]\n    resources: ["secrets"]\n    verbs: ["get"]\n'
+}
+const k8sResult = cli('k8scheck', k8sArgs)
+assert.equal(k8sResult.counts.documentsChecked, 2)
+assert.equal(k8sResult.counts.unpinnedImage, 1)
+assert.equal(k8sResult.counts.privileged, 1)
+assert.equal(k8sResult.counts.hostNamespace, 1)
+assert.equal(k8sResult.counts.secretExposed, 1)
+assert.equal(k8sResult.counts.rbacWildcard, 1)
+assert.doesNotMatch(JSON.stringify(k8sResult),/SENSITIVE|nginx|sk_live_|API_TOKEN/)
 for (const badIgnore of ['["1BAD"]','["PORT","PORT"]','null','{}','[',true,['PORT']]){
   cli('envdiff',{...envArgs,ignoreKeys:badIgnore},1)
 }
@@ -300,15 +311,23 @@ const session=[
   rpc('tools/call',34,{name:'nginxcheck',arguments:{config:'# only comments SENSITIVE'}}),
   rpc('tools/call',35,{name:'sqlcheck',arguments:sqlArgs}),
   rpc('tools/call',36,{name:'sqlcheck',arguments:{sql:'-- only comments SENSITIVE'}}),
+  rpc('tools/call',37,{name:'k8scheck',arguments:k8sArgs}),
+  rpc('tools/call',38,{name:'k8scheck',arguments:{manifest:'# only comments SENSITIVE'}}),
   rpc('ping','still-alive')
 ]
 const output = run('server.mjs',[],session.join('\r\n')+'\n').trim().split('\n').map(JSON.parse)
 assert.equal(output.length,session.length-1)
-const [early,init,list,billing,diff,sign,bad,missing,unknown,malformed,oversize,pairResult,pairError,tourResult,tourError,scopedResult,timedResult,demoOk,demoBad,envOk,envBad,headerOk,headerBad,leakOk,leakBad,cronOk,cronBad,dockerOk,dockerBad,pkgOk,pkgBad,workflowOk,workflowBad,composeOk,composeBad,nginxOk,nginxBad,sqlOk,sqlBad,ping] = output
+const [early,init,list,billing,diff,sign,bad,missing,unknown,malformed,oversize,pairResult,pairError,tourResult,tourError,scopedResult,timedResult,demoOk,demoBad,envOk,envBad,headerOk,headerBad,leakOk,leakBad,cronOk,cronBad,dockerOk,dockerBad,pkgOk,pkgBad,workflowOk,workflowBad,composeOk,composeBad,nginxOk,nginxBad,sqlOk,sqlBad,k8sOk,k8sBad,ping] = output
 assert.equal(early.error.code,-32002)
 assert.equal(init.result.protocolVersion,'2025-11-25')
-assert.deepEqual(list.result.tools.map(t=>t.name).sort(),['composecheck','croncheck','csvdiff','demozero','dockercheck','envdiff','headercheck','leakcheck','nginxcheck','pilotzero','pkgcheck','plandiff','signofflink','sqlcheck','webhookcheck','workflowcheck'])
-assert.equal(init.result.serverInfo.version,'1.13.0')
+assert.deepEqual(list.result.tools.map(t=>t.name).sort(),['composecheck','croncheck','csvdiff','demozero','dockercheck','envdiff','headercheck','k8scheck','leakcheck','nginxcheck','pilotzero','pkgcheck','plandiff','signofflink','sqlcheck','webhookcheck','workflowcheck'])
+assert.equal(init.result.serverInfo.version,'1.14.0')
+const k8sTool = list.result.tools.find(t=>t.name==='k8scheck')
+assert.deepEqual(k8sTool.inputSchema.required,['manifest'])
+assert.equal(k8sTool.inputSchema.additionalProperties,false)
+assert.equal(k8sTool.annotations.readOnlyHint,true)
+assert.deepEqual(k8sOk.result.structuredContent,k8sResult)
+assert.equal(k8sBad.result.isError,true)
 const sqlTool = list.result.tools.find(t=>t.name==='sqlcheck')
 assert.deepEqual(sqlTool.inputSchema.required,['sql'])
 assert.equal(sqlTool.inputSchema.additionalProperties,false)
@@ -398,4 +417,4 @@ assert.equal(unknown.error.code,-32601)
 assert.equal(malformed.error.code,-32700)
 assert.equal(oversize.error.code,-32600)
 assert.deepEqual(ping,{jsonrpc:'2.0',id:'still-alive',result:{}})
-console.log('PASS sixteen CLI and MCP tools, SQL migration hygiene validation, Nginx config hygiene validation, Docker Compose hygiene validation, GitHub Actions workflow hygiene validation, package.json manifest hygiene validation, Dockerfile hygiene validation, cron schedule validation, secret leak scanning, HTTP header hygiene validation, webhook delivery log validation, env drift validation, image-free demo validation, tour validation, paired CSV keys, review receipts, redaction, size limits, malformed inputs and protocol recovery')
+console.log('PASS seventeen CLI and MCP tools, Kubernetes manifest hygiene validation, SQL migration hygiene validation, Nginx config hygiene validation, Docker Compose hygiene validation, GitHub Actions workflow hygiene validation, package.json manifest hygiene validation, Dockerfile hygiene validation, cron schedule validation, secret leak scanning, HTTP header hygiene validation, webhook delivery log validation, env drift validation, image-free demo validation, tour validation, paired CSV keys, review receipts, redaction, size limits, malformed inputs and protocol recovery')

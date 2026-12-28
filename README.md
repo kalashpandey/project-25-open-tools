@@ -1,6 +1,6 @@
 # Project 25 • Open Tools
 
-Run sixteen read-only checks on local exports. Start with the synthetic examples. No package installation, cloud account or API key required.
+Run seventeen read-only checks on local exports. Start with the synthetic examples. No package installation, cloud account or API key required.
 
 | Workflow | What you get | Agent instructions |
 |---|---|---|
@@ -20,6 +20,7 @@ Run sixteen read-only checks on local exports. Start with the synthetic examples
 | ComposeCheck | Audit exported Docker Compose YAML locally for unpinned images, privileged containers, host namespaces, dangerous capabilities, weak security options, root users, Docker socket or sensitive host mounts, exposed sensitive ports, embedded secrets, risky commands, missing healthchecks, and insecure build contexts without echoing names, images, volumes, ports, or secrets | [composecheck](skills/p25-composecheck/SKILL.md) |
 | NginxCheck | Audit exported Nginx configuration text locally for `server_tokens` exposure, weak TLS protocols or ciphers, missing HTTPS redirects, `autoindex`, missing security headers, CORS wildcards, insecure HTTP `proxy_pass` targets, exposed sensitive paths, embedded secrets, unbounded request bodies, and missing proxy forwarding headers without echoing server names, paths, upstream URLs, headers, ciphers, or secrets | [nginxcheck](skills/p25-nginxcheck/SKILL.md) |
 | SqlCheck | Audit exported SQL migration or DDL scripts locally for destructive DDL, unfiltered `DELETE`/`UPDATE`, risky table alterations or disabled integrity checks, excessive `GRANT` privileges, embedded passwords or provider secrets, dangerous OS/file execution, and unclosed transactions without echoing table names, columns, queries, or secrets | [sqlcheck](skills/p25-sqlcheck/SKILL.md) |
+| K8sCheck | Audit exported Kubernetes YAML or JSON manifests locally for unpinned images, privileged containers, privilege escalation, host namespaces, missing non-root constraints, dangerous capabilities, Docker socket and `hostPath` mounts, missing resource limits or probes, embedded secrets, risky commands, RBAC wildcards, and exposed services or TLS-free ingresses without echoing names, images, paths, or secrets | [k8scheck](skills/p25-k8scheck/SKILL.md) |
 
 DemoZero and EnvDiff are included in this combined package. Each linked repository runs independently. CSV Compare, PilotZero and EnvDiff include their browser apps. PlanDiff and SignOffLink include local checks for exports from the linked demos. Use this combined package when you want all six tools in one MCP server.
 
@@ -50,6 +51,7 @@ node cli.mjs workflowcheck < examples/workflowcheck.json
 node cli.mjs composecheck < examples/composecheck.json
 node cli.mjs nginxcheck < examples/nginxcheck.json
 node cli.mjs sqlcheck < examples/sqlcheck.json
+node cli.mjs k8scheck < examples/k8scheck.json
 node test.mjs
 node csvdiff.test.mjs
 node envdiff.test.mjs
@@ -63,6 +65,7 @@ node workflowcheck.test.mjs
 node composecheck.test.mjs
 node nginxcheck.test.mjs
 node sqlcheck.test.mjs
+node k8scheck.test.mjs
 ```
 
 Expect one changed, one added and one removed record, then one conflict and one match, then a waiting review. The PilotZero example reports three steps, two distinct targets and one configured wait of three seconds. Set Wait for target for late-loading content. Omit waitSeconds for an immediate check. The DemoZero example reports two steps and three declared masks. Inspect every exported screenshot yourself before sharing. The validator cannot assess redaction.

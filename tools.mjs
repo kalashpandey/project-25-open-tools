@@ -14,6 +14,7 @@ import {checkWorkflow} from './engines/workflowcheck.mjs'
 import {checkCompose} from './engines/composecheck.mjs'
 import {checkNginx} from './engines/nginxcheck.mjs'
 import {checkSql} from './engines/sqlcheck.mjs'
+import {checkK8s} from './engines/k8scheck.mjs'
 
 export const limit = 2 * 1024 * 1024
 const fieldLimit = 512 * 1024
@@ -170,6 +171,13 @@ const definitions = {
     run(args) {
       return checkSql({sql:args.sql})
     }
+  },
+  k8scheck: {
+    description: 'Audit exported Kubernetes YAML or JSON manifests locally for unpinned images, privileged containers, privilege escalation, host namespaces, missing non-root constraints, dangerous capabilities, Docker socket and hostPath mounts, missing resource limits or probes, embedded secrets, risky commands, RBAC wildcards, and exposed services or TLS-free ingresses without echoing names, images, paths, or secrets.',
+    fields: {manifest:'Exported Kubernetes YAML (single or multi-document) or JSON manifest text'},
+    run(args) {
+      return checkK8s({manifest:args.manifest})
+    }
   }
 }
 
@@ -188,7 +196,7 @@ export const record = value => value !== null && typeof value==='object' && !Arr
 
 export async function invoke(name,args) {
   const tool = tools.find(t=>t.name===name)
-  if (!tool) throw new Error('Unknown tool. Choose plandiff, signofflink, csvdiff, pilotzero, demozero, envdiff, webhookcheck, headercheck, leakcheck, croncheck, dockercheck, pkgcheck, workflowcheck, composecheck, nginxcheck or sqlcheck.')
+  if (!tool) throw new Error('Unknown tool. Choose plandiff, signofflink, csvdiff, pilotzero, demozero, envdiff, webhookcheck, headercheck, leakcheck, croncheck, dockercheck, pkgcheck, workflowcheck, composecheck, nginxcheck, sqlcheck or k8scheck.')
   const {required,properties} = tool.inputSchema
   if (!record(args) || required.some(k=>!Object.hasOwn(args,k)) ||
     Object.entries(args).some(([k,v])=>{
@@ -219,7 +227,8 @@ export async function invoke(name,args) {
       workflowcheck:'Check that workflow is valid UTF-8 GitHub Actions YAML or JSON with triggers and jobs up to 512 KiB. See API.md.',
       composecheck:'Check that compose is valid UTF-8 Docker Compose YAML or JSON up to 512 KiB. See API.md.',
       nginxcheck:'Check that config is valid UTF-8 Nginx configuration text with at least one directive or block up to 512 KiB. See API.md.',
-      sqlcheck:'Check that sql is valid UTF-8 SQL text with at least one valid SQL statement up to 512 KiB. See API.md.'
+      sqlcheck:'Check that sql is valid UTF-8 SQL text with at least one valid SQL statement up to 512 KiB. See API.md.',
+      k8scheck:'Check that manifest is valid UTF-8 Kubernetes YAML or JSON with at least one resource up to 512 KiB. See API.md.'
     }[name])
   }
 }
