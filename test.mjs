@@ -251,6 +251,18 @@ assert.equal(tfResult.counts.unencryptedResource, 1)
 assert.equal(tfResult.counts.secretExposed, 1)
 assert.equal(tfResult.counts.missingProtection, 1)
 assert.doesNotMatch(JSON.stringify(tfResult),/SENSITIVE|never-repeat|0\.0\.0\.0|22/)
+const openapiArgs = {
+  spec:'openapi: "3.0.3"\ninfo:\n  title: SENSITIVE_API\n  version: "1.0.0"\nservers:\n  - url: http://api.example.invalid/v1\ncomponents:\n  securitySchemes:\n    SENSITIVE_KEY:\n      type: apiKey\n      in: query\n      name: SENSITIVE_HDR\npaths:\n  /SENSITIVE_ITEMS:\n    post:\n      parameters:\n        - name: credit_card\n          in: query\n          schema:\n            type: string\n      responses:\n        "200":\n          description: "Bearer sk_live_SENSITIVE_9876543210abcdef"\n'
+}
+const openapiResult = cli('openapicheck', openapiArgs)
+assert.equal(openapiResult.counts.pathsChecked, 1)
+assert.equal(openapiResult.counts.operationsChecked, 1)
+assert.equal(openapiResult.counts.insecureTransport, 1)
+assert.equal(openapiResult.counts.weakAuth, 1)
+assert.equal(openapiResult.counts.missingAuth, 1)
+assert.equal(openapiResult.counts.sensitiveParam, 1)
+assert.equal(openapiResult.counts.secretExposed, 1)
+assert.doesNotMatch(JSON.stringify(openapiResult),/SENSITIVE|example\.invalid|sk_live_|credit_card/)
 for (const badIgnore of ['["1BAD"]','["PORT","PORT"]','null','{}','[',true,['PORT']]){
   cli('envdiff',{...envArgs,ignoreKeys:badIgnore},1)
 }
@@ -326,15 +338,23 @@ const session=[
   rpc('tools/call',38,{name:'k8scheck',arguments:{manifest:'# only comments SENSITIVE'}}),
   rpc('tools/call',39,{name:'tfcheck',arguments:tfArgs}),
   rpc('tools/call',40,{name:'tfcheck',arguments:{config:'# only comments SENSITIVE'}}),
+  rpc('tools/call',41,{name:'openapicheck',arguments:openapiArgs}),
+  rpc('tools/call',42,{name:'openapicheck',arguments:{spec:'- only a list SENSITIVE'}}),
   rpc('ping','still-alive')
 ]
 const output = run('server.mjs',[],session.join('\r\n')+'\n').trim().split('\n').map(JSON.parse)
 assert.equal(output.length,session.length-1)
-const [early,init,list,billing,diff,sign,bad,missing,unknown,malformed,oversize,pairResult,pairError,tourResult,tourError,scopedResult,timedResult,demoOk,demoBad,envOk,envBad,headerOk,headerBad,leakOk,leakBad,cronOk,cronBad,dockerOk,dockerBad,pkgOk,pkgBad,workflowOk,workflowBad,composeOk,composeBad,nginxOk,nginxBad,sqlOk,sqlBad,k8sOk,k8sBad,tfOk,tfBad,ping] = output
+const [early,init,list,billing,diff,sign,bad,missing,unknown,malformed,oversize,pairResult,pairError,tourResult,tourError,scopedResult,timedResult,demoOk,demoBad,envOk,envBad,headerOk,headerBad,leakOk,leakBad,cronOk,cronBad,dockerOk,dockerBad,pkgOk,pkgBad,workflowOk,workflowBad,composeOk,composeBad,nginxOk,nginxBad,sqlOk,sqlBad,k8sOk,k8sBad,tfOk,tfBad,openapiOk,openapiBad,ping] = output
 assert.equal(early.error.code,-32002)
 assert.equal(init.result.protocolVersion,'2025-11-25')
-assert.deepEqual(list.result.tools.map(t=>t.name).sort(),['composecheck','croncheck','csvdiff','demozero','dockercheck','envdiff','headercheck','k8scheck','leakcheck','nginxcheck','pilotzero','pkgcheck','plandiff','signofflink','sqlcheck','tfcheck','webhookcheck','workflowcheck'])
-assert.equal(init.result.serverInfo.version,'1.15.0')
+assert.deepEqual(list.result.tools.map(t=>t.name).sort(),['composecheck','croncheck','csvdiff','demozero','dockercheck','envdiff','headercheck','k8scheck','leakcheck','nginxcheck','openapicheck','pilotzero','pkgcheck','plandiff','signofflink','sqlcheck','tfcheck','webhookcheck','workflowcheck'])
+assert.equal(init.result.serverInfo.version,'1.16.0')
+const openapiTool = list.result.tools.find(t=>t.name==='openapicheck')
+assert.deepEqual(openapiTool.inputSchema.required,['spec'])
+assert.equal(openapiTool.inputSchema.additionalProperties,false)
+assert.equal(openapiTool.annotations.readOnlyHint,true)
+assert.deepEqual(openapiOk.result.structuredContent,openapiResult)
+assert.equal(openapiBad.result.isError,true)
 const tfTool = list.result.tools.find(t=>t.name==='tfcheck')
 assert.deepEqual(tfTool.inputSchema.required,['config'])
 assert.equal(tfTool.inputSchema.additionalProperties,false)
@@ -436,4 +456,4 @@ assert.equal(unknown.error.code,-32601)
 assert.equal(malformed.error.code,-32700)
 assert.equal(oversize.error.code,-32600)
 assert.deepEqual(ping,{jsonrpc:'2.0',id:'still-alive',result:{}})
-console.log('PASS eighteen CLI and MCP tools, Terraform HCL/.tf.json hygiene validation, Kubernetes manifest hygiene validation, SQL migration hygiene validation, Nginx config hygiene validation, Docker Compose hygiene validation, GitHub Actions workflow hygiene validation, package.json manifest hygiene validation, Dockerfile hygiene validation, cron schedule validation, secret leak scanning, HTTP header hygiene validation, webhook delivery log validation, env drift validation, image-free demo validation, tour validation, paired CSV keys, review receipts, redaction, size limits, malformed inputs and protocol recovery')
+console.log('PASS nineteen CLI and MCP tools, OpenAPI/Swagger spec hygiene validation, Terraform HCL/.tf.json hygiene validation, Kubernetes manifest hygiene validation, SQL migration hygiene validation, Nginx config hygiene validation, Docker Compose hygiene validation, GitHub Actions workflow hygiene validation, package.json manifest hygiene validation, Dockerfile hygiene validation, cron schedule validation, secret leak scanning, HTTP header hygiene validation, webhook delivery log validation, env drift validation, image-free demo validation, tour validation, paired CSV keys, review receipts, redaction, size limits, malformed inputs and protocol recovery')

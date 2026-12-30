@@ -16,6 +16,7 @@ import {checkNginx} from './engines/nginxcheck.mjs'
 import {checkSql} from './engines/sqlcheck.mjs'
 import {checkK8s} from './engines/k8scheck.mjs'
 import {checkTf} from './engines/tfcheck.mjs'
+import {checkOpenApi} from './engines/openapicheck.mjs'
 
 export const limit = 2 * 1024 * 1024
 const fieldLimit = 512 * 1024
@@ -186,6 +187,13 @@ const definitions = {
     run(args) {
       return checkTf({config:args.config})
     }
+  },
+  openapicheck: {
+    description: 'Audit exported OpenAPI (3.0/3.1) or Swagger (2.0) YAML or JSON specifications locally for insecure HTTP servers or OAuth URLs, missing or weak authentication, sensitive query/path parameters, embedded secrets, unbounded or wildcard schemas, missing error responses, unresolved $ref pointers, and missing metadata without echoing paths, URLs, parameter names, schema names, examples, or secrets.',
+    fields: {spec:'Exported OpenAPI (3.0/3.1) or Swagger (2.0) YAML or JSON specification text'},
+    run(args) {
+      return checkOpenApi({spec:args.spec})
+    }
   }
 }
 
@@ -204,7 +212,7 @@ export const record = value => value !== null && typeof value==='object' && !Arr
 
 export async function invoke(name,args) {
   const tool = tools.find(t=>t.name===name)
-  if (!tool) throw new Error('Unknown tool. Choose plandiff, signofflink, csvdiff, pilotzero, demozero, envdiff, webhookcheck, headercheck, leakcheck, croncheck, dockercheck, pkgcheck, workflowcheck, composecheck, nginxcheck, sqlcheck, k8scheck or tfcheck.')
+  if (!tool) throw new Error('Unknown tool. Choose plandiff, signofflink, csvdiff, pilotzero, demozero, envdiff, webhookcheck, headercheck, leakcheck, croncheck, dockercheck, pkgcheck, workflowcheck, composecheck, nginxcheck, sqlcheck, k8scheck, tfcheck or openapicheck.')
   const {required,properties} = tool.inputSchema
   if (!record(args) || required.some(k=>!Object.hasOwn(args,k)) ||
     Object.entries(args).some(([k,v])=>{
@@ -237,7 +245,8 @@ export async function invoke(name,args) {
       nginxcheck:'Check that config is valid UTF-8 Nginx configuration text with at least one directive or block up to 512 KiB. See API.md.',
       sqlcheck:'Check that sql is valid UTF-8 SQL text with at least one valid SQL statement up to 512 KiB. See API.md.',
       k8scheck:'Check that manifest is valid UTF-8 Kubernetes YAML or JSON with at least one resource up to 512 KiB. See API.md.',
-      tfcheck:'Check that config is valid UTF-8 Terraform HCL or .tf.json with at least one block or attribute up to 512 KiB. See API.md.'
+      tfcheck:'Check that config is valid UTF-8 Terraform HCL or .tf.json with at least one block or attribute up to 512 KiB. See API.md.',
+      openapicheck:'Check that spec is valid UTF-8 OpenAPI (3.0/3.1) or Swagger (2.0) YAML or JSON up to 512 KiB. See API.md.'
     }[name])
   }
 }
