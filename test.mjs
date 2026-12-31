@@ -263,6 +263,22 @@ assert.equal(openapiResult.counts.missingAuth, 1)
 assert.equal(openapiResult.counts.sensitiveParam, 1)
 assert.equal(openapiResult.counts.secretExposed, 1)
 assert.doesNotMatch(JSON.stringify(openapiResult),/SENSITIVE|example\.invalid|sk_live_|credit_card/)
+const iamArgs = {
+  policy:JSON.stringify({
+    Version:'2008-10-17',
+    Statement:[
+      {Sid:'SENSITIVE_ADMIN',Effect:'Allow',Action:'*',Resource:'*'},
+      {Sid:'SENSITIVE_PUBLIC',Effect:'Allow',Principal:'*',Action:'s3:GetObject',Resource:'arn:aws:s3:::SENSITIVE_BUCKET/*'}
+    ]
+  })
+}
+const iamResult = cli('iamcheck', iamArgs)
+assert.equal(iamResult.counts.policiesChecked, 1)
+assert.equal(iamResult.counts.statementsChecked, 2)
+assert.equal(iamResult.counts.wildcardAdmin, 1)
+assert.equal(iamResult.counts.publicExposure, 1)
+assert.equal(iamResult.counts.policyHygiene, 1)
+assert.doesNotMatch(JSON.stringify(iamResult),/SENSITIVE|GetObject/)
 for (const badIgnore of ['["1BAD"]','["PORT","PORT"]','null','{}','[',true,['PORT']]){
   cli('envdiff',{...envArgs,ignoreKeys:badIgnore},1)
 }
@@ -340,15 +356,23 @@ const session=[
   rpc('tools/call',40,{name:'tfcheck',arguments:{config:'# only comments SENSITIVE'}}),
   rpc('tools/call',41,{name:'openapicheck',arguments:openapiArgs}),
   rpc('tools/call',42,{name:'openapicheck',arguments:{spec:'- only a list SENSITIVE'}}),
+  rpc('tools/call',43,{name:'iamcheck',arguments:iamArgs}),
+  rpc('tools/call',44,{name:'iamcheck',arguments:{policy:'{"foo":"SENSITIVE"}'}}),
   rpc('ping','still-alive')
 ]
 const output = run('server.mjs',[],session.join('\r\n')+'\n').trim().split('\n').map(JSON.parse)
 assert.equal(output.length,session.length-1)
-const [early,init,list,billing,diff,sign,bad,missing,unknown,malformed,oversize,pairResult,pairError,tourResult,tourError,scopedResult,timedResult,demoOk,demoBad,envOk,envBad,headerOk,headerBad,leakOk,leakBad,cronOk,cronBad,dockerOk,dockerBad,pkgOk,pkgBad,workflowOk,workflowBad,composeOk,composeBad,nginxOk,nginxBad,sqlOk,sqlBad,k8sOk,k8sBad,tfOk,tfBad,openapiOk,openapiBad,ping] = output
+const [early,init,list,billing,diff,sign,bad,missing,unknown,malformed,oversize,pairResult,pairError,tourResult,tourError,scopedResult,timedResult,demoOk,demoBad,envOk,envBad,headerOk,headerBad,leakOk,leakBad,cronOk,cronBad,dockerOk,dockerBad,pkgOk,pkgBad,workflowOk,workflowBad,composeOk,composeBad,nginxOk,nginxBad,sqlOk,sqlBad,k8sOk,k8sBad,tfOk,tfBad,openapiOk,openapiBad,iamOk,iamBad,ping] = output
 assert.equal(early.error.code,-32002)
 assert.equal(init.result.protocolVersion,'2025-11-25')
-assert.deepEqual(list.result.tools.map(t=>t.name).sort(),['composecheck','croncheck','csvdiff','demozero','dockercheck','envdiff','headercheck','k8scheck','leakcheck','nginxcheck','openapicheck','pilotzero','pkgcheck','plandiff','signofflink','sqlcheck','tfcheck','webhookcheck','workflowcheck'])
-assert.equal(init.result.serverInfo.version,'1.16.0')
+assert.deepEqual(list.result.tools.map(t=>t.name).sort(),['composecheck','croncheck','csvdiff','demozero','dockercheck','envdiff','headercheck','iamcheck','k8scheck','leakcheck','nginxcheck','openapicheck','pilotzero','pkgcheck','plandiff','signofflink','sqlcheck','tfcheck','webhookcheck','workflowcheck'])
+assert.equal(init.result.serverInfo.version,'1.17.0')
+const iamTool = list.result.tools.find(t=>t.name==='iamcheck')
+assert.deepEqual(iamTool.inputSchema.required,['policy'])
+assert.equal(iamTool.inputSchema.additionalProperties,false)
+assert.equal(iamTool.annotations.readOnlyHint,true)
+assert.deepEqual(iamOk.result.structuredContent,iamResult)
+assert.equal(iamBad.result.isError,true)
 const openapiTool = list.result.tools.find(t=>t.name==='openapicheck')
 assert.deepEqual(openapiTool.inputSchema.required,['spec'])
 assert.equal(openapiTool.inputSchema.additionalProperties,false)
@@ -456,4 +480,4 @@ assert.equal(unknown.error.code,-32601)
 assert.equal(malformed.error.code,-32700)
 assert.equal(oversize.error.code,-32600)
 assert.deepEqual(ping,{jsonrpc:'2.0',id:'still-alive',result:{}})
-console.log('PASS nineteen CLI and MCP tools, OpenAPI/Swagger spec hygiene validation, Terraform HCL/.tf.json hygiene validation, Kubernetes manifest hygiene validation, SQL migration hygiene validation, Nginx config hygiene validation, Docker Compose hygiene validation, GitHub Actions workflow hygiene validation, package.json manifest hygiene validation, Dockerfile hygiene validation, cron schedule validation, secret leak scanning, HTTP header hygiene validation, webhook delivery log validation, env drift validation, image-free demo validation, tour validation, paired CSV keys, review receipts, redaction, size limits, malformed inputs and protocol recovery')
+console.log('PASS twenty CLI and MCP tools, IAM policy hygiene validation, OpenAPI/Swagger spec hygiene validation, Terraform HCL/.tf.json hygiene validation, Kubernetes manifest hygiene validation, SQL migration hygiene validation, Nginx config hygiene validation, Docker Compose hygiene validation, GitHub Actions workflow hygiene validation, package.json manifest hygiene validation, Dockerfile hygiene validation, cron schedule validation, secret leak scanning, HTTP header hygiene validation, webhook delivery log validation, env drift validation, image-free demo validation, tour validation, paired CSV keys, review receipts, redaction, size limits, malformed inputs and protocol recovery')
