@@ -1,0 +1,3 @@
+{
+  "config": "# Synthetic OpenSSH sshd_config / ssh_config export\nPort 2222\nPermitRootLogin yes\nPasswordAuthentication yes\nPubkeyAuthentication yes\nCiphers aes128-cbc,aes256-gcm@openssh.com\nAllowTcpForwarding no\nX11Forwarding yes\nMaxAuthTries 6\n\nHost demo-bastion.example.invalid\n  StrictHostKeyChecking no\n  UserKnownHostsFile /dev/null\n"
+}
