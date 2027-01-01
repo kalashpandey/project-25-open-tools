@@ -1,6 +1,6 @@
 # Project 25 • Open Tools
 
-Run twenty-one read-only checks on local exports. Start with the synthetic examples. No package installation, cloud account or API key required.
+Run twenty-two read-only checks on local exports. Start with the synthetic examples. No package installation, cloud account or API key required.
 
 | Workflow | What you get | Agent instructions |
 |---|---|---|
@@ -25,6 +25,7 @@ Run twenty-one read-only checks on local exports. Start with the synthetic examp
 | OpenApiCheck | Audit exported OpenAPI (3.0/3.1) or Swagger (2.0) YAML or JSON specifications locally for insecure HTTP servers or OAuth URLs, missing or weak authentication, sensitive query/path parameters, embedded secrets, unbounded or wildcard schemas, missing error responses, unresolved `$ref` pointers, and missing metadata without echoing paths, URLs, parameter names, schema names, examples, or secrets | [openapicheck](skills/p25-openapicheck/SKILL.md) |
 | IamCheck | Audit exported AWS IAM, resource, or trust JSON policies locally for admin wildcards, privilege escalation actions, broad `PassRole`, public or unguarded service principals, insecure transport conditions, unconditional destructive actions, embedded secrets, and policy hygiene issues without echoing `Sid`s, principals, ARNs, account IDs, actions, resources, conditions, or secrets | [iamcheck](skills/p25-iamcheck/SKILL.md) |
 | SshCheck | Audit exported OpenSSH `sshd_config` or `ssh_config` text locally for weak authentication, legacy protocol v1 or weak ciphers/MACs/KEX/key algorithms, risky forwarding exposure, disabled host key verification, embedded secrets, risky commands, and session hygiene issues without echoing hosts, IPs, usernames, paths, commands, ciphers, or secrets | [sshcheck](skills/p25-sshcheck/SKILL.md) |
+| SystemdCheck | Audit exported systemd unit files (`.service`, `.socket`, `.timer`) locally for root execution, missing sandboxing, dangerous capabilities, permissive sockets, embedded secrets, risky `ExecStart` commands, and unit hygiene issues without echoing unit names, descriptions, users, paths, commands, env vars, or secrets | [systemdcheck](skills/p25-systemdcheck/SKILL.md) |
 
 DemoZero and EnvDiff are included in this combined package. Each linked repository runs independently. CSV Compare, PilotZero and EnvDiff include their browser apps. PlanDiff and SignOffLink include local checks for exports from the linked demos. Use this combined package when you want all six tools in one MCP server.
 
@@ -60,6 +61,7 @@ node cli.mjs tfcheck < examples/tfcheck.json
 node cli.mjs openapicheck < examples/openapicheck.json
 node cli.mjs iamcheck < examples/iamcheck.json
 node cli.mjs sshcheck < examples/sshcheck.json
+node cli.mjs systemdcheck < examples/systemdcheck.json
 node test.mjs
 node csvdiff.test.mjs
 node envdiff.test.mjs
@@ -78,6 +80,7 @@ node tfcheck.test.mjs
 node openapicheck.test.mjs
 node iamcheck.test.mjs
 node sshcheck.test.mjs
+node systemdcheck.test.mjs
 ```
 
 Expect one changed, one added and one removed record, then one conflict and one match, then a waiting review. The PilotZero example reports three steps, two distinct targets and one configured wait of three seconds. Set Wait for target for late-loading content. Omit waitSeconds for an immediate check. The DemoZero example reports two steps and three declared masks. Inspect every exported screenshot yourself before sharing. The validator cannot assess redaction.
