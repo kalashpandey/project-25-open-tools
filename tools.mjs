@@ -20,6 +20,7 @@ import {checkOpenApi} from './engines/openapicheck.mjs'
 import {checkIam} from './engines/iamcheck.mjs'
 import {checkSsh} from './engines/sshcheck.mjs'
 import {checkSystemd} from './engines/systemdcheck.mjs'
+import {checkGraphql} from './engines/graphqlcheck.mjs'
 
 export const limit = 2 * 1024 * 1024
 const fieldLimit = 512 * 1024
@@ -218,6 +219,13 @@ const definitions = {
     run(args) {
       return checkSystemd({unit:args.unit})
     }
+  },
+  graphqlcheck: {
+    description: 'Audit exported GraphQL SDL schemas locally for syntax or type errors, unauthenticated mutations, sensitive queries or output fields, unbounded or cyclic lists, permissive custom scalars, embedded secrets, and schema hygiene issues without echoing type names, field names, arguments, directives, descriptions, comments, or secrets.',
+    fields: {schema:'Exported GraphQL SDL schema text'},
+    run(args) {
+      return checkGraphql({schema:args.schema})
+    }
   }
 }
 
@@ -236,7 +244,7 @@ export const record = value => value !== null && typeof value==='object' && !Arr
 
 export async function invoke(name,args) {
   const tool = tools.find(t=>t.name===name)
-  if (!tool) throw new Error('Unknown tool. Choose plandiff, signofflink, csvdiff, pilotzero, demozero, envdiff, webhookcheck, headercheck, leakcheck, croncheck, dockercheck, pkgcheck, workflowcheck, composecheck, nginxcheck, sqlcheck, k8scheck, tfcheck, openapicheck, iamcheck, sshcheck or systemdcheck.')
+  if (!tool) throw new Error('Unknown tool. Choose plandiff, signofflink, csvdiff, pilotzero, demozero, envdiff, webhookcheck, headercheck, leakcheck, croncheck, dockercheck, pkgcheck, workflowcheck, composecheck, nginxcheck, sqlcheck, k8scheck, tfcheck, openapicheck, iamcheck, sshcheck, systemdcheck or graphqlcheck.')
   const {required,properties} = tool.inputSchema
   if (!record(args) || required.some(k=>!Object.hasOwn(args,k)) ||
     Object.entries(args).some(([k,v])=>{
@@ -273,7 +281,8 @@ export async function invoke(name,args) {
       openapicheck:'Check that spec is valid UTF-8 OpenAPI (3.0/3.1) or Swagger (2.0) YAML or JSON up to 512 KiB. See API.md.',
       iamcheck:'Check that policy is valid UTF-8 IAM policy JSON with Version/Statement up to 512 KiB. See API.md.',
       sshcheck:'Check that config is valid UTF-8 OpenSSH configuration text with at least one directive up to 512 KiB. See API.md.',
-      systemdcheck:'Check that unit is valid UTF-8 systemd unit configuration text with at least one section or directive up to 512 KiB. See API.md.'
+      systemdcheck:'Check that unit is valid UTF-8 systemd unit configuration text with at least one section or directive up to 512 KiB. See API.md.',
+      graphqlcheck:'Check that schema is valid UTF-8 GraphQL SDL text with at least one definition up to 512 KiB. See API.md.'
     }[name])
   }
 }

@@ -1,0 +1,3 @@
+{
+  "schema": "type User {\n  id: ID!\n  email: String!\n  passwordHash: String\n  orders: [Order!]!\n}\n\ntype Order {\n  id: ID!\n  totalCents: Int!\n}\n\ntype Query {\n  user(id: ID!): User\n  auditLogs: [String!]!\n}\n\ntype Mutation {\n  \"\"\"Updates profile with placeholder token=changeme\"\"\"\n  deleteUser(id: ID!): Boolean!\n}\n"
+}
