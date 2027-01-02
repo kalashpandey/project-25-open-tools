@@ -21,6 +21,7 @@ import {checkIam} from './engines/iamcheck.mjs'
 import {checkSsh} from './engines/sshcheck.mjs'
 import {checkSystemd} from './engines/systemdcheck.mjs'
 import {checkGraphql} from './engines/graphqlcheck.mjs'
+import {checkDns} from './engines/dnscheck.mjs'
 
 export const limit = 2 * 1024 * 1024
 const fieldLimit = 512 * 1024
@@ -226,6 +227,13 @@ const definitions = {
     run(args) {
       return checkGraphql({schema:args.schema})
     }
+  },
+  dnscheck: {
+    description: 'Audit exported BIND DNS zone files or JSON DNS record exports locally for syntax errors, CNAME conflicts, missing or weak SPF/DMARC/DKIM, missing CAA, internal IP exposure, embedded secrets, and zone hygiene issues without echoing domains, hostnames, IPs, TXT payloads, emails, or secrets.',
+    fields: {zone:'Exported BIND DNS zone file text or JSON DNS record export'},
+    run(args) {
+      return checkDns({zone:args.zone})
+    }
   }
 }
 
@@ -244,7 +252,7 @@ export const record = value => value !== null && typeof value==='object' && !Arr
 
 export async function invoke(name,args) {
   const tool = tools.find(t=>t.name===name)
-  if (!tool) throw new Error('Unknown tool. Choose plandiff, signofflink, csvdiff, pilotzero, demozero, envdiff, webhookcheck, headercheck, leakcheck, croncheck, dockercheck, pkgcheck, workflowcheck, composecheck, nginxcheck, sqlcheck, k8scheck, tfcheck, openapicheck, iamcheck, sshcheck, systemdcheck or graphqlcheck.')
+  if (!tool) throw new Error('Unknown tool. Choose plandiff, signofflink, csvdiff, pilotzero, demozero, envdiff, webhookcheck, headercheck, leakcheck, croncheck, dockercheck, pkgcheck, workflowcheck, composecheck, nginxcheck, sqlcheck, k8scheck, tfcheck, openapicheck, iamcheck, sshcheck, systemdcheck, graphqlcheck or dnscheck.')
   const {required,properties} = tool.inputSchema
   if (!record(args) || required.some(k=>!Object.hasOwn(args,k)) ||
     Object.entries(args).some(([k,v])=>{
@@ -282,7 +290,8 @@ export async function invoke(name,args) {
       iamcheck:'Check that policy is valid UTF-8 IAM policy JSON with Version/Statement up to 512 KiB. See API.md.',
       sshcheck:'Check that config is valid UTF-8 OpenSSH configuration text with at least one directive up to 512 KiB. See API.md.',
       systemdcheck:'Check that unit is valid UTF-8 systemd unit configuration text with at least one section or directive up to 512 KiB. See API.md.',
-      graphqlcheck:'Check that schema is valid UTF-8 GraphQL SDL text with at least one definition up to 512 KiB. See API.md.'
+      graphqlcheck:'Check that schema is valid UTF-8 GraphQL SDL text with at least one definition up to 512 KiB. See API.md.',
+      dnscheck:'Check that zone is valid UTF-8 BIND zone text or a JSON DNS record export (1–5,000 records) up to 512 KiB. See API.md.'
     }[name])
   }
 }
