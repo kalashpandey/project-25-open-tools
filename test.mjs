@@ -312,6 +312,17 @@ assert.equal(graphqlResult.counts.sensitiveFieldExposure, 1)
 assert.ok(graphqlResult.counts.dosRisk >= 3)
 assert.equal(graphqlResult.counts.authExposure, 2)
 assert.doesNotMatch(JSON.stringify(graphqlResult),/SENSITIVE|passwordHash|adminUsers|deleteUser/)
+const dnsArgs = {
+  zone: '$ORIGIN SENSITIVE.example.invalid.\n@ IN NS ns1.SENSITIVE.example.invalid.\n@ IN A 10.0.0.5\n@ IN MX 10 mail.SENSITIVE.example.invalid.\n@ IN TXT "v=spf1 +all"\nleak IN TXT "api_key=sk_live_SENSITIVE_9876543210abcdef"\n'
+}
+const dnsResult = cli('dnscheck', dnsArgs)
+assert.equal(dnsResult.counts.recordsChecked, 5)
+assert.equal(dnsResult.counts.invalid, 0)
+assert.equal(dnsResult.counts.emailAuthExposure, 2)
+assert.equal(dnsResult.counts.networkExposure, 2)
+assert.equal(dnsResult.counts.secretExposed, 1)
+assert.equal(dnsResult.counts.zoneHygiene, 1)
+assert.doesNotMatch(JSON.stringify(dnsResult),/SENSITIVE|sk_live_|10\.0\.0\.5|example\.invalid/)
 for (const badIgnore of ['["1BAD"]','["PORT","PORT"]','null','{}','[',true,['PORT']]){
   cli('envdiff',{...envArgs,ignoreKeys:badIgnore},1)
 }
@@ -397,15 +408,23 @@ const session=[
   rpc('tools/call',48,{name:'systemdcheck',arguments:{unit:'# only comments SENSITIVE'}}),
   rpc('tools/call',49,{name:'graphqlcheck',arguments:graphqlArgs}),
   rpc('tools/call',50,{name:'graphqlcheck',arguments:{schema:'# only comments SENSITIVE'}}),
+  rpc('tools/call',51,{name:'dnscheck',arguments:dnsArgs}),
+  rpc('tools/call',52,{name:'dnscheck',arguments:{zone:'; only comments SENSITIVE'}}),
   rpc('ping','still-alive')
 ]
 const output = run('server.mjs',[],session.join('\r\n')+'\n').trim().split('\n').map(JSON.parse)
 assert.equal(output.length,session.length-1)
-const [early,init,list,billing,diff,sign,bad,missing,unknown,malformed,oversize,pairResult,pairError,tourResult,tourError,scopedResult,timedResult,demoOk,demoBad,envOk,envBad,headerOk,headerBad,leakOk,leakBad,cronOk,cronBad,dockerOk,dockerBad,pkgOk,pkgBad,workflowOk,workflowBad,composeOk,composeBad,nginxOk,nginxBad,sqlOk,sqlBad,k8sOk,k8sBad,tfOk,tfBad,openapiOk,openapiBad,iamOk,iamBad,sshOk,sshBad,systemdOk,systemdBad,graphqlOk,graphqlBad,ping] = output
+const [early,init,list,billing,diff,sign,bad,missing,unknown,malformed,oversize,pairResult,pairError,tourResult,tourError,scopedResult,timedResult,demoOk,demoBad,envOk,envBad,headerOk,headerBad,leakOk,leakBad,cronOk,cronBad,dockerOk,dockerBad,pkgOk,pkgBad,workflowOk,workflowBad,composeOk,composeBad,nginxOk,nginxBad,sqlOk,sqlBad,k8sOk,k8sBad,tfOk,tfBad,openapiOk,openapiBad,iamOk,iamBad,sshOk,sshBad,systemdOk,systemdBad,graphqlOk,graphqlBad,dnsOk,dnsBad,ping] = output
 assert.equal(early.error.code,-32002)
 assert.equal(init.result.protocolVersion,'2025-11-25')
-assert.deepEqual(list.result.tools.map(t=>t.name).sort(),['composecheck','croncheck','csvdiff','demozero','dockercheck','envdiff','graphqlcheck','headercheck','iamcheck','k8scheck','leakcheck','nginxcheck','openapicheck','pilotzero','pkgcheck','plandiff','signofflink','sqlcheck','sshcheck','systemdcheck','tfcheck','webhookcheck','workflowcheck'])
-assert.equal(init.result.serverInfo.version,'1.20.0')
+assert.deepEqual(list.result.tools.map(t=>t.name).sort(),['composecheck','croncheck','csvdiff','demozero','dnscheck','dockercheck','envdiff','graphqlcheck','headercheck','iamcheck','k8scheck','leakcheck','nginxcheck','openapicheck','pilotzero','pkgcheck','plandiff','signofflink','sqlcheck','sshcheck','systemdcheck','tfcheck','webhookcheck','workflowcheck'])
+assert.equal(init.result.serverInfo.version,'1.21.0')
+const dnsTool = list.result.tools.find(t=>t.name==='dnscheck')
+assert.deepEqual(dnsTool.inputSchema.required,['zone'])
+assert.equal(dnsTool.inputSchema.additionalProperties,false)
+assert.equal(dnsTool.annotations.readOnlyHint,true)
+assert.deepEqual(dnsOk.result.structuredContent,dnsResult)
+assert.equal(dnsBad.result.isError,true)
 const graphqlTool = list.result.tools.find(t=>t.name==='graphqlcheck')
 assert.deepEqual(graphqlTool.inputSchema.required,['schema'])
 assert.equal(graphqlTool.inputSchema.additionalProperties,false)
@@ -537,4 +556,4 @@ assert.equal(unknown.error.code,-32601)
 assert.equal(malformed.error.code,-32700)
 assert.equal(oversize.error.code,-32600)
 assert.deepEqual(ping,{jsonrpc:'2.0',id:'still-alive',result:{}})
-console.log('PASS twenty-three CLI and MCP tools, GraphQL SDL schema validation, systemd unit security validation, OpenSSH config hardening validation, IAM policy hygiene validation, OpenAPI/Swagger spec hygiene validation, Terraform HCL/.tf.json hygiene validation, Kubernetes manifest hygiene validation, SQL migration hygiene validation, Nginx config hygiene validation, Docker Compose hygiene validation, GitHub Actions workflow hygiene validation, package.json manifest hygiene validation, Dockerfile hygiene validation, cron schedule validation, secret leak scanning, HTTP header hygiene validation, webhook delivery log validation, env drift validation, image-free demo validation, tour validation, paired CSV keys, review receipts, redaction, size limits, malformed inputs and protocol recovery')
+console.log('PASS twenty-four CLI and MCP tools, DNS zone hygiene validation, GraphQL SDL schema validation, systemd unit security validation, OpenSSH config hardening validation, IAM policy hygiene validation, OpenAPI/Swagger spec hygiene validation, Terraform HCL/.tf.json hygiene validation, Kubernetes manifest hygiene validation, SQL migration hygiene validation, Nginx config hygiene validation, Docker Compose hygiene validation, GitHub Actions workflow hygiene validation, package.json manifest hygiene validation, Dockerfile hygiene validation, cron schedule validation, secret leak scanning, HTTP header hygiene validation, webhook delivery log validation, env drift validation, image-free demo validation, tour validation, paired CSV keys, review receipts, redaction, size limits, malformed inputs and protocol recovery')

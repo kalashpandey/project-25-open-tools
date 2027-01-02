@@ -12,7 +12,7 @@ async function input() {
   catch { throw new Error('Expected one UTF-8 JSON object on stdin.') }
 }
 
-const usage = 'Usage: node cli.mjs <plandiff|signofflink|csvdiff|pilotzero|demozero|envdiff|webhookcheck|headercheck|leakcheck|croncheck|dockercheck|pkgcheck|workflowcheck|composecheck|nginxcheck|sqlcheck|k8scheck|tfcheck|openapicheck|iamcheck|sshcheck|systemdcheck|graphqlcheck> < input.json'
+const usage = 'Usage: node cli.mjs <plandiff|signofflink|csvdiff|pilotzero|demozero|envdiff|webhookcheck|headercheck|leakcheck|croncheck|dockercheck|pkgcheck|workflowcheck|composecheck|nginxcheck|sqlcheck|k8scheck|tfcheck|openapicheck|iamcheck|sshcheck|systemdcheck|graphqlcheck|dnscheck> < input.json'
 if (process.argv[2]==='--help') console.log(usage)
 else if (process.argv.length!==3 || process.stdin.isTTY) {
   console.error(usage)
